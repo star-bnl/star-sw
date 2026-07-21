@@ -969,6 +969,67 @@ Particle H_dibaryon               code      = 60001,
 
 ***************************************************************************
 **
+** d-Hyperon pseudoparticles: loosely bound deuteron-hyperon states
+** IDs start at 60100.  Parent mass is kept a few MeV above the sum of
+** daughter masses so that the decays remain kinematically allowed and
+** the final-state particles carry non-zero momentum.
+**
+*   Decay chains (Lambda always constrained to p+pi- via ID=98):
+*
+*   d_Sigma0  (60101): d + Sigma0->Lambda+gamma [sum = 1.876+1.193 = 3.069 GeV]
+*   d_Xi_minus(60102): d + Xi-->Lambda+pi-      [sum = 1.876+1.32171 = 3.198 GeV]
+*   d_Xi_zero (60103): d + Xi0->Lambda+pi0      [sum = 1.876+1.31486 = 3.191 GeV]
+*   d_Lambda  (60104): d + Lambda               [sum of daughters = 1.876+1.115683 = 2.9917 GeV]
+**
+***************************************************************************
+
+* d + Lambda --> d(45) + _lam_to_p_piminus_(98)
+* sum of daughters = 1.876 + 1.115683 = 2.9917 GeV; parent mass kept
+* a few MeV above threshold for stable decay kinematics
+  Particle d_Lambda                   code      = 60104       ,
+                                      mass      = 2.996        ,
+                                      charge    = 1            ,
+                                      tlife     = 1.0E-19      ,
+                                      pdg       = UNDEFINED    ,
+                                      trktyp    = kGtHADR      ,
+                                      bratio    = {1,}         ,
+                                      mode      = {4598,}
+
+* d + Sigma0 --> d(45) + _sigma0_to_lam_gamma_(94)
+* sum of daughters = 1.876 + 1.193 = 3.069 GeV
+  Particle d_Sigma0                   code      = 60101       ,
+                                      mass      = 3.074        ,
+                                      charge    = 1            ,
+                                      tlife     = 1.0E-19      ,
+                                      pdg       = UNDEFINED    ,
+                                      trktyp    = kGtHADR      ,
+                                      bratio    = {1,}         ,
+                                      mode      = {4594,}
+
+* d + Xi- --> d(45) + _xi_minus_to_lam_pi_(93)
+* sum of daughters = 1.876 + 1.32171 = 3.198 GeV
+  Particle d_Xi_minus                 code      = 60102       ,
+                                      mass      = 3.204        ,
+                                      charge    = 0            ,
+                                      tlife     = 1.0E-19      ,
+                                      pdg       = UNDEFINED    ,
+                                      trktyp    = kGtNEUT      ,
+                                      bratio    = {1,}         ,
+                                      mode      = {4593,}
+
+* d + Xi0 --> d(45) + _xi_zero_to_lam_pi0_(92)
+* sum of daughters = 1.876 + 1.31486 = 3.191 GeV
+  Particle d_Xi_zero                  code      = 60103       ,
+                                      mass      = 3.204        ,
+                                      charge    = 1            ,
+                                      tlife     = 1.0E-19      ,
+                                      pdg       = UNDEFINED    ,
+                                      trktyp    = kGtHADR      ,
+                                      bratio    = {1,}         ,
+                                      mode      = {4592,}
+
+***************************************************************************
+**
 ** Strangelets.  ANumbering scheme adopted from strangelet.txt
 **
   Particle H0strangelet code=60801  TrkTyp=3 mass=2.21,
