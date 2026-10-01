@@ -171,6 +171,7 @@ mv -v $SCRATCH/${FILEBASENAME}_${JOBID}.log &LOGDIR;/${FILEBASENAME}.log
 
 <!-- Define locations of ROOT files -->
 <output fromScratch="st_*.root" toURL="&OUTDIR;/"/>
+<output fromScratch="st_*.fzd" toURL="&OUTDIR;/"/>
 
 <!-- Define locations of log/elog files -->
 <stdout URL="file:&LOGDIR;/$FILEBASENAME_$JOBID.log"/>
