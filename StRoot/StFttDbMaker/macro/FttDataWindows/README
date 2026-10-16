@@ -1,0 +1,370 @@
+StFttDbMaker/macro/FttDataWindows -- FTT (sTGC) per-VMM time calibration
+========================================================================
+
+The table is Calibrations/ftt/fttDataWindowsB: for each of the 384 VMMs, a time
+window (min,max) and a dbcid ANCHOR, the reference tick that window is measured
+from.
+
+What is here
+------------
+  fttDataWindow.C        produces a calibration from MuDst, one run at a time
+  fttDataWindowRefit.C   changes the WINDOW of an existing calibration, from the
+                         saved histograms, without re-reading any MuDst
+  fttDataWindowPlot.C    draws what the fit saw, also from the saved histograms
+  fttDataWindowCheck.C   says what the CONSUMER gets for a run: whether
+                         StFttDbMaker enables that run's anchors or ignores them
+  fttDataWindow_db.C     pushes a calibration into the DB, and reads it back
+  data/                  the calibrations we have measured (see below), as
+                         worked examples -- see the note at the end.
+  writeFttDataWindows.C  Daniel's original: writes ONE global entry with a
+                         uniform window and no anchors
+  readFttDataWindows.C   Daniel's original: prints whatever the DB holds
+
+Use fttDataWindow_db.C for real calibrations. writeFttDataWindows.C does not
+read a measurement at all -- it hardcodes min=-65, max=100, anchor=0 for every
+VMM and stores a single entry. That is the right thing for establishing a
+default window and it is what the DB holds today, but it is not calibration.
+
+
+Why per-run anchors exist
+-------------------------
+StFttHitCalibMaker can find each VMM's anchor on the fly, but it does so
+separately in every job, from that job's events. On sparse data it never
+converges: the zero-field physics-stream runs have about 31x fewer FTT hits per
+event than the fwd stream, so the first events of every file are timed against
+an anchor that is still moving, and with few hits it may never settle. A
+calibrated time cut then throws away good hits.
+
+Measuring the anchors once per run, from enough events, and storing them
+removes that warm-up entirely. StFttHitCalibMaker prefers the DB anchor when
+the entry is stamped for the run it is reconstructing (PR #24).
+
+
+The calibrations in data/
+-------------------------
+FOUR runs, one per beam condition, as worked examples -- enough to run every
+mode of fttDataWindow_db.C and to see the file format against a real file
+rather than a description:
+
+  fttDataWindow.23063028.txt   ZERO FIELD 2022, 2022-03-04, zeroFieldAligment_2022.
+                               352 VMMs calibrated; in-window fraction 0.906, the
+                               best of any run measured.
+  fttDataWindow.23081049.txt   2022 FIELD ON, 2022-03-22, the fwd stream test runs,
+                               read from the forward DEV reconstruction, 4 MuDsts.
+                               360 VMMs calibrated. This is the run every figure
+                               in the macros and on the timecut page comes from.
+  fttDataWindow.24192017.txt   Au+Au 2023, 2023-07-11. The run the forward memory
+                               and occupancy study was done on. 349 VMMs. Its
+                               in-window fraction splits by orientation far more
+                               than pp does (H/V ~0.68, dH ~0.49).
+  fttDataWindow.25174011.txt   ZERO FIELD 2024, 2024-06-22, zeroFieldAlignment_2024.
+                               The same data the Run 24 sTGC geometry iteration was
+                               measured from. 341 VMMs.
+
+  fttDataWindow.<year>.QA.txt  ONE LINE PER RUN for all 58 that were measured, not
+                               just the four kept here: events, rawHits, nOK, noisy,
+                               lowStat, rejected, dead, the stored window wLo/wHi,
+                               how many VMMs were fitted and how many the floor
+                               widened, in-window fractions per orientation, and
+                               whether the fit converged. Read this before trusting
+                               a run. Every one of the 58 converged with
+                               wLo/wHi = -1/2.
+  fttDataWindow.<year>.header.qa.txt   the column header for those files.
+
+THE OTHER 54 ARE NOT HERE ON PURPOSE. They are in the database, which is the
+copy that matters, and one calibration per run means a full dataset runs to
+thousands of files -- data rather than code. Keeping all 58 here made the
+directory 2.4 MB and the review diff 25k lines for no benefit. Any of them can
+be read back out of the DB with fttDataWindow_db.C, or remade from the MuDst
+named in each file's own header.
+
+File format
+-----------
+One line per VMM. The first five columns are exactly the DB order:
+
+      uuid  mode  min  max  anchor
+
+  uuid    StFttDb::vmmId(), 0..383
+  mode    0 = calibrated time
+  anchor  -1 means no usable calibration for that VMM; the consumer falls back
+          to its on-the-fly anchor for that VMM only
+
+Columns 6 and beyond are QA and are ignored by fttDataWindow_db.C: status,
+nHits, sig, bkgPerBin, sigFrac, orient, sugMin, sugMax, fitLo, fitHi. The
+status codes are documented in the file's own header lines, which every file
+carries.
+
+A VMM's anchor need NOT match its FOB
+-------------------------------------
+Anchors are set per front-end board, so the 4 VMMs of a FOB (uuid/4) normally
+share one -- 344 of 360 do on run 23081049. It is tempting to treat the other
+16 as errors and snap them to their FOB's median. DO NOT. Every one of them was
+checked and has its own sharp, well-populated peak at the shifted position:
+VMM 372 is 12 ticks late in all its live channels, 376 nine, 172 six, 37 and 38
+two and three, and even the eight off-by-one cases are decisive peaks rather
+than a coin flip between two bins. Snapping would move the window off real hits:
+over those VMMs it keeps only 80% of what is in the window today, and as little
+as 22% for VMM 172.
+
+So fobTol is a sanity check, not a correction, and 20 ticks is the right order
+for it: it is there to catch an anchor that is wrong by hundreds of ticks, not
+to enforce agreement. A tighter tolerance would reject good calibrations.
+
+Note also that "the FOB median" is ill-defined when two of the four VMMs differ.
+On FOB 9 the median follows VMMs 37 and 38, which are the shifted ones, and
+makes 36 and 39 -- both peaking exactly at the board anchor -- look wrong.
+
+
+min/max is itself a measurement -- and it only ever opens
+---------------------------------------------------------
+min and max are the time cut production applies: StFttClusterMaker runs with
+mTimeCutMode = 0 (kTimeCutModeDB), so it reads this window per VMM. They are
+not a bookkeeping field, so they are measured rather than passed through.
+
+For each VMM the in-time bunch crossing is fitted. Out-of-time hits arrive
+every 4.263 ticks (40 MHz / 9.383 MHz), so the background under the in-time
+peak is pileup at the SAME phase: bg(t) is the mean of the counts at
+t + k*4.263 for k = +-1..+-6, interpolated between ticks, skipping neighbours
+that fall inside the in-time crossing itself. The window then grows outward
+from the peak, always taking the richer side, until it holds 95% of that
+crossing's signal.
+
+The result is then widened, if needed, to contain [-1, 2]. The fit is allowed
+to open a VMM's window FURTHER, never to make it tighter. The measurement is
+per VMM and per run, from a few hundred events, and the two errors are not
+symmetric: a window one tick too wide costs a little pileup, while a window one
+tick too narrow throws away real hits, in production, silently. So the floor is
+the number we trust without the fit, and the fit only ever says "this VMM needs
+more room".
+
+WHY [-1,2]. One bunch crossing is 4.263 ticks, so [-1,2] is four ticks --
+narrower than the period, and unable to hold two crossings. [-1,3], which the
+summed-over-all-VMM study of ftt_sim_hit_maker/timecut section 5 concluded, is
+five. Per tick, summed over every calibrated VMM in its own anchor frame:
+
+                pp 23081049        AuAu 24192017      zero field 25174011
+  t         signal    bkg        signal    bkg        signal     bkg
+  -1         18165   7887         38068    859        368870    7027
+   0         64610  15556         93254    895        805234    9793
+  +1         15342   6821         26784    496        318857    6037
+  +2          2411   1512          7145    333         33000    4600
+  +3          -660   4795          5477    380          6676    4956
+
+Tick +3 is not signal on the field-on data [-1,3] came from: 4135 raw counts
+against 4795 of background, negative after subtraction. On zero field it is
+0.4% of the crossing. Only AuAu shows a real +3.3%, and there the tail keeps
+going past it, so +3 is an arbitrary stopping point rather than an edge. In all
+three it costs 15-18% more background. The summed distribution is broader than
+any single VMM's because it mixes in the per-VMM anchor offsets described above.
+
+Measured, over all 56 calibrated runs in data/:
+
+  19376 VMM entries [-1,2], 626 [-2,2], 3 [-1,3], 2 [-1,6], 1 [-4,2], 1 [-1,7]
+
+and a median of [-1,2] on every one of the 56 runs. So the floor is what most
+VMMs get, the ones outside it are mostly a peak one tick early, and the handful
+at [-1,6]/[-1,7] are the whole-chip offsets, where the window has travelled with
+the VMM's own peak. Columns
+fitLo/fitHi keep what the fit returned before the floor, so the measurement
+stays visible in the file that is pushed; 0 0 means the crossing was not
+fitted. A calibrated VMM whose crossing could not be fitted takes the run's
+median window; a VMM with anchor -1 keeps the wide [-65, 100], because it falls
+back to the consumer's on-the-fly anchor, which is not validated to the +-1
+tick a one-crossing window needs.
+
+Note that [-65, 100] keeps essentially all the signal, and one crossing keeps
+about 83% of it at roughly 8x the purity. Moving the table from one to the
+other therefore changes production's time cut. It is a deliberate choice, not
+a side effect of calibrating the anchors.
+
+
+Trying a different window, without re-reading the MuDsts
+--------------------------------------------------------
+fttDataWindow.C saves every VMM's raw dbcid histogram in
+root/fttDataWindow.<run>.root, and the window is measured from exactly those
+histograms. So a different window criterion is a re-analysis of the saved ROOT
+file, not another pass over the data:
+
+    root4star -l -b -q 'fttDataWindowRefit.C(23081049)'                        # round trip
+    root4star -l -b -q 'fttDataWindowRefit.C(23081049,"out",0.90)'             # keep 90%
+    root4star -l -b -q 'fttDataWindowRefit.C(23081049,"out",0.95,4.263,-2,4)'  # wider floor
+
+It reads fttDataWindow.<run>.txt and root/fttDataWindow.<run>.root from indir
+(default .), and writes a new fttDataWindow.<run>.txt into outdir. Anchors are
+NOT recomputed -- they are read back from the existing calibration -- so only
+columns 3 and 4 can change and everything else is passed through unchanged. A
+round trip at the same settings reproduces the file the MuDst pass wrote, all
+384 lines.
+
+The fit itself lives in fttDataWindow.C (fitFttWindow) and the refit macro
+loads it from there, so there is one copy of the algorithm. What the ROOT file
+cannot give back is a different ANCHOR definition or more events; those need
+the MuDsts again.
+
+fttDataWindowPlot.C works the same way -- calibration plus ROOT file, no MuDst:
+
+    root4star -l -b -q 'fttDataWindowPlot.C("fttDataWindow",23081049)'
+
+It draws the busiest VMMs against their fitted and stored windows, any VMM whose
+own crossing reaches outside the floor, and on request one VMM read against two
+different anchors, which is how an anchor error shows itself.
+
+
+Is a VMM shifted as a whole, or only some of its channels
+----------------------------------------------------------
+The per-VMM histograms cannot answer that, so fttDataWindow.C takes a last
+argument naming up to 8 VMMs whose dbcid is ALSO kept per channel:
+
+    root4star -l -b -q 'fttDataWindow.C("run.list",50000,200,0.95,-65,100,
+                        "out",200,200,50,0.7,20,4.263,0.95,-1,3,"54,172,372")'
+
+and fttDataWindowPlot.C draws it with its vmmChan argument. Keeping 64 channels
+x 4096 dbcid for all 384 VMMs would be far too much, which is why it is opt-in.
+
+Measured on run 23081049, against each VMM's FOB mates: VMM 372 is 12 ticks
+late in ALL of its live channels, 376 is 9 ticks late in 7 of 10, 61 is 1 tick
+late in 52 of 56. These are whole-chip offsets, not a few bad channels, and not
+a failure of the anchor search -- see the note below.
+
+
+The run stamp, and why it matters
+---------------------------------
+STAR DB entries carry a begin time only -- the end time is left in the far
+future by policy -- so St_db_Maker returns the most recent entry at or before
+the time it is asked about. Anchors are NOT slowly varying; they differ run to
+run. Without protection, a run with no entry of its own would silently inherit
+the previous run's anchors, which is worse than having none.
+
+So fttDataWindow_db.C writes a stamp in the spare slot 384:
+
+      uuid = -1,  mode = 0,  min = run / 10000,  max = run % 10000,
+      anchor = stamp format version (1)
+
+vmmId only spans 0..383, so that slot is free. StFttDbMaker compares the stamp
+with the run being reconstructed and uses the anchors only on an exact match.
+An unstamped entry -- the pre-existing global one, with uuid[384] == 384 -- is
+treated as window-only and its anchor column is ignored.
+
+Measured, with 23081001 pushed and 23081002 not (fttDataWindowCheck.C):
+
+  run 23081001   entry begins 04:08:18, query at 04:08:28
+                 "per-VMM time anchors ENABLED: entry stamped for run 23081001"
+  run 23081002   the SAME entry is served -- it is the latest at or before
+                 04:40:20 -- and StFttDbMaker says
+                 "stamped for run 23081001 but this is run 23081002: its
+                  anchors are IGNORED ... derives anchors on the fly"
+
+Without the stamp, 23081002 would silently reconstruct with 23081001's anchors.
+
+
+Producing a calibration
+-----------------------
+    root4star -l -b -q 'fttDataWindow.C("st_fwd_23081049_raw_5500015.MuDst.root")'
+    root4star -l -b -q 'fttDataWindow.C("run23063028.list")'   # one MuDst/line
+
+Writes fttDataWindow.<run>.txt plus QA plots and histograms. More events is
+better: the QA summary shows runs with a few hundred events converging and the
+14-event run not.
+
+
+Pushing to the database
+-----------------------
+    root4star -l -b -q 'fttDataWindow_db.C(23063028)'           dry run, one run
+    root4star -l -b -q 'fttDataWindow_db.C(0)'                  dry run, all of data/
+    root4star -l -b -q 'fttDataWindow_db.C(23063028,"writedb")' store one run
+    root4star -l -b -q 'fttDataWindow_db.C(0,"writedb")'        store all of data/
+
+Dry run first. It touches nothing and says, per run, whether a push would store
+it, skip it, or fail the quality gate, then reads the DB back and reports how
+it differs from the file. Options are substrings: "writedb" to store, "force"
+to store even when the calibration looks poor. dir defaults to the data/
+directory beside this macro, so it works from any working directory; pass dir
+explicitly to push a calibration you produced elsewhere.
+
+IT DOES NOT INSERT BLINDLY. The run stamp in slot 384 says whether what the DB
+serves for a run is that run's own entry, so before storing, the macro reads it
+back and compares:
+  - nothing for this run    -> stores it;
+  - this run, same numbers  -> says so and moves on, so running over data/
+                               twice changes nothing;
+  - this run, different     -> refuses unless told to update (below).
+Running the whole directory again after a push is therefore safe and cheap.
+
+ENTRIES GO TEN SECONDS BEFORE THE RUN STARTS, not at it. Resolution is "latest
+beginTime at or before the requested time" and every event of a run is at or
+after the run start, so an entry anywhere in [start-10 s, start] serves the
+WHOLE run. An entry after the start would not: the first seconds of the run
+would keep resolving to the previous entry.
+
+That is what makes recalibration possible at all. Nothing is ever overwritten
+-- (nodeID, elementID, beginTime, flavor, deactive) is the primary key -- so a
+corrected calibration has to go in at a different time, and the only times that
+still cover the whole run are the ones up to the run start. So:
+
+    run start - 10 s    first calibration for the run
+    run start -  9 s    second, with "update"
+    ...
+    run start           eleventh
+
+Pass "update" with "writedb" and the macro puts the new numbers one second
+after the existing entry and tells you where. After eleven it stops and says to
+ask the database team to deactivate one instead, rather than going past the run
+start and quietly leaving the first seconds of the run on stale anchors.
+
+Ten is not arbitrary: an entry must not land inside the PREVIOUS run. Measured
+over 2149 runs of 2022 days 060-099, the smallest gap between one run ending
+and the next starting was 26 s, and none was under 10 s.
+
+A failed write stops the whole pass rather than carrying on through the
+remaining runs, so a permission or connection problem shows up once instead of
+fifty-six times.
+
+Writing needs INSERT permission on Calibrations_ftt, granted per account -- ask
+Dmitry Arkhipkin <arkhipkin@bnl.gov>. Reads work without it, so a clean dry run
+says nothing about whether you can push.
+
+The beginTime comes from the run's own start time, looked up from RunLog -- not
+from Gene's per-run-year slots, which govern the GEOMETRY tables next door in
+Geometry/. A time calibration belongs to one run, so its begin time is that
+run's start.
+
+NOTE the namespace is Calibrations/ftt, which already exists and already has
+the global window entry. Unlike Geometry/ftt it is not waiting on the
+stgc -> ftt rename.
+
+
+What is in data/, and where the rest should live
+------------------------------------------------
+data/ holds 56 calibrated runs -- 44 from Run 22 and 12 from Run 24 -- plus two
+QA summaries, about 29 kB each and 1.6 MB in all. They are committed as the
+worked examples: enough to run every mode of fttDataWindow_db.C, to see the
+file format against a real file rather than a description, and to reproduce
+what was pushed.
+
+These came from the 2026-10-16 campaign: one condor job per run, all 58
+converged, every run with a median window of [-1,2]. The window was then refit
+to the [-1,2] floor from the saved histograms rather than by reading the MuDsts
+again, so a file may carry the header of its original pass followed by a REFIT
+line saying so -- where the two disagree about the window, the REFIT line is
+the one that describes the file.
+
+Note what pushing them does: min/max IS production's time cut, so these replace
+[-65,100] with one bunch crossing. That takes signal kept from essentially all
+of it to about 83%, at roughly 8x the purity. It is a deliberate physics change,
+not a side effect of calibrating the anchors, and it arrives the moment BFC
+reads the table.
+
+They are NOT the eventual home for the full set. There is one calibration per
+run by construction, since anchors are not slowly varying, so calibrating every
+run of a dataset means thousands of files -- data rather than code, and too
+much for a source repository. That set is being produced now from the Run 22
+st_physics MuDsts.
+
+Where it should live is not settled. Until it is:
+
+  - fttDataWindow_db.C defaults to ./data beside itself, so the examples work
+    with no arguments;
+  - pass dir= to point it at wherever a larger set lives;
+  - anything here can be regenerated from the MuDsts with fttDataWindow.C, and
+    once a run has been pushed the database holds its numbers, so the text file
+    is a convenience and not the only copy.
