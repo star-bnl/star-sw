@@ -94,6 +94,13 @@ StarParticleData::StarParticleData( const Char_t *_name, TDataSet *parent ) :
   TParticlePDG *Cu    = pdg->AddParticle( "Cu",    "Copper",   /* mass */ 0.0,          true,  0., 29. CHARGE,  "heavyion",         hid(29,64,0),  0, 0 );
   TParticlePDG *Au    = pdg->AddParticle( "Au",    "Gold",     /* mass */ 0.0,          true,  0., 79. CHARGE,  "heavyion",         hid(79,197,0), 0, 0 );
   TParticlePDG *U     = pdg->AddParticle( "U",     "Uranium",  /* mass */ 0.0,          true,  0., 92. CHARGE,  "heavyion",         hid(92,238,0), 0, 0 );
+
+  TParticlePDG *D_bar     = pdg->AddParticle( "antiD",     "Anti-Deuteron", /* mass */ 1.876,        true,  0., -1.0 CHARGE, "heavyion",       -hid(1,2,0),   -1, 53 ); // defined in gstar
+  TParticlePDG *T_bar     = pdg->AddParticle( "antiT",     "Anti-Triton",   /* mass */ 2.809,        true,  0., -1.0 CHARGE, "heavyion",       -hid(1,3,0),   -1, 54 ); // defined in gstar
+
+  TParticlePDG *He_bar    = pdg->AddParticle( "antiAlpha", "Anti-Alpha"   , /* mass */ 3.7273794118, true,  0., -2.0 CHARGE, "heavyion",       -hid(2,4,0),   -1, 55 ); // unused in gstar
+  TParticlePDG *He3_bar   = pdg->AddParticle( "antiHe3",   "Anti-Helium-3", /* mass */ 2.809,        true,  0., -2.0 CHARGE, "heavyion",       -hid(2,3,0),   -1, 56 ); // unused in gstar
+
 #undef CHARGE
 
   //  AddParticle("D",   D);

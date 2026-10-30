@@ -503,6 +503,18 @@ void bfcMixer_TpxAll(
 
 void bfcMixer_TpxAll( const char* dbg ) {
 
+
+/// Helper function to define PDG ids for heavy ions
+/// @param z Charge of the heavy ion
+/// @param a Atomic number of the heavy ion
+/// @param l Number of lambdas in a hypernucleus
+auto hid = []( int z, int a, int l=0 ) -> int {
+  return (   1000000000
+	 +     10000000*l					       
+	 +        10000*z					
+         +           10*a );
+};
+
   std::string dbg_ = dbg;
 
   if ( dbg_ == "crash1" ) {
@@ -554,6 +566,63 @@ void bfcMixer_TpxAll( const char* dbg ) {
     const char* myprodname  = "P21icAuAu19" ; 
     const char* mykintype   = "FlatPT"      ;
     bfcMixer_TpxAll( nevents_, mydaqfile_, mytagfile_, myptmn_, myptmx_, myetamn_, myetamx_, myvzmn_, myvzmx_, myvr_, mypid_, mymult_, mytriggers_, myprodname, mykintype );
+  };
+
+  if ( dbg_ == "P21icAuAu19:d" ) {
+    const int   nevents_     = 10; 
+    const char* mydaqfile_   = "/star/data03/daq/2019/057/20057049/st_physics_adc_20057049_raw_2000003.daq";
+    const char* mytagfile_   = "/gpfs01/star/embed/tags/2019/auau19_phys/st_physics_adc_20057049_raw_2000003.tags.root" ;
+    double myptmn_           = 0.0;
+    double myptmx_           = 6.0;
+    double myetamn_          = -1.0;
+    double myetamx_          = +1.0;
+    double myvzmn_           = -145.0       ; 
+    double myvzmx_           =  145.0         ; 
+    double myvr_             = 2.0           ; 
+    int mypid_               = 45            ;
+    double mymult_           = 0.05           ; 
+    std::vector<int> mytriggers_  = {640001,640011,640021,640031,640041,640051} ; 
+    const char* myprodname  = "P21icAuAu19" ; 
+    const char* mykintype   = "FlatPT"      ;
+    bfcMixer_TpxAll( nevents_, mydaqfile_, mytagfile_, myptmn_, myptmx_, myetamn_, myetamx_, myvzmn_, myvzmx_, myvr_, mypid_, mymult_, mytriggers_, myprodname, mykintype, false, "pid" );
+  };
+
+  if ( dbg_ == "P21icAuAu19:d:pdg" ) {
+    const int   nevents_     = 10; 
+    const char* mydaqfile_   = "/star/data03/daq/2019/057/20057049/st_physics_adc_20057049_raw_2000003.daq";
+    const char* mytagfile_   = "/gpfs01/star/embed/tags/2019/auau19_phys/st_physics_adc_20057049_raw_2000003.tags.root" ;
+    double myptmn_           = 0.0;
+    double myptmx_           = 6.0;
+    double myetamn_          = -1.0;
+    double myetamx_          = +1.0;
+    double myvzmn_           = -145.0       ; 
+    double myvzmx_           =  145.0         ; 
+    double myvr_             = 2.0           ; 
+    int pdgid_               = hid(1,2,0);
+    double mymult_           = 0.05           ; 
+    std::vector<int> mytriggers_  = {640001,640011,640021,640031,640041,640051} ; 
+    const char* myprodname  = "P21icAuAu19" ; 
+    const char* mykintype   = "FlatPT"      ;
+    bfcMixer_TpxAll( nevents_, mydaqfile_, mytagfile_, myptmn_, myptmx_, myetamn_, myetamx_, myvzmn_, myvzmx_, myvr_, pdgid_, mymult_, mytriggers_, myprodname, mykintype, false, "pdg" );
+  };
+
+  if ( dbg_ == "P21icAuAu19:antid:pdg" ) {
+    const int   nevents_     = 10; 
+    const char* mydaqfile_   = "/star/data03/daq/2019/057/20057049/st_physics_adc_20057049_raw_2000003.daq";
+    const char* mytagfile_   = "/gpfs01/star/embed/tags/2019/auau19_phys/st_physics_adc_20057049_raw_2000003.tags.root" ;
+    double myptmn_           = 0.0;
+    double myptmx_           = 6.0;
+    double myetamn_          = -1.0;
+    double myetamx_          = +1.0;
+    double myvzmn_           = -145.0       ; 
+    double myvzmx_           =  145.0         ; 
+    double myvr_             = 2.0           ; 
+    int pdgid_               = -hid(1,2,0);
+    double mymult_           = 0.05           ; 
+    std::vector<int> mytriggers_  = {640001,640011,640021,640031,640041,640051} ; 
+    const char* myprodname  = "P21icAuAu19" ; 
+    const char* mykintype   = "FlatPT"      ;
+    bfcMixer_TpxAll( nevents_, mydaqfile_, mytagfile_, myptmn_, myptmx_, myetamn_, myetamx_, myvzmn_, myvzmx_, myvr_, pdgid_, mymult_, mytriggers_, myprodname, mykintype, false, "pdg" );
   };
 
   /*
