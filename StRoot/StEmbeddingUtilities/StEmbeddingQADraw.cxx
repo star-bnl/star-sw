@@ -131,7 +131,7 @@ ClassImp(StEmbeddingQADraw)
 //____________________________________________________________________________________________________
 StEmbeddingQADraw::StEmbeddingQADraw(const TString embeddingFile, const TString realDataFile, const Int_t geantid,
     const Bool_t isEmbeddingOnly)
-  : mIsEmbeddingOnly(isEmbeddingOnly), mIsGIFOn(kFALSE), mIsJPGOn(kFALSE), mIsEPSOn(kFALSE), mIsPSOn(kFALSE), mGeantId(geantid)
+  : mIsEmbeddingOnly(isEmbeddingOnly), mIsPNGOn(kFALSE), mIsGIFOn(kFALSE), mIsJPGOn(kFALSE), mIsEPSOn(kFALSE), mIsPSOn(kFALSE), mGeantId(geantid)
 {
   /// Constructor for StEmbeddingQADraw
   mCanvas         = 0 ;
@@ -174,7 +174,7 @@ StEmbeddingQADraw::StEmbeddingQADraw(const TString embeddingFile, const TString 
 //____________________________________________________________________________________________________
 StEmbeddingQADraw::StEmbeddingQADraw(const TString embeddingFile, const TString realDataFile,
     const Int_t year, const TString production, const Int_t geantid, const Bool_t isEmbeddingOnly)
-  : mIsEmbeddingOnly(isEmbeddingOnly), mIsGIFOn(kFALSE), mIsJPGOn(kFALSE), mIsEPSOn(kFALSE), mIsPSOn(kFALSE), mGeantId(geantid)
+  : mIsEmbeddingOnly(isEmbeddingOnly), mIsPNGOn(kFALSE), mIsGIFOn(kFALSE), mIsJPGOn(kFALSE), mIsEPSOn(kFALSE), mIsPSOn(kFALSE), mGeantId(geantid)
 {
   /// Constructor for StEmbeddingQADraw
   /// Define year and production from the input arguments
@@ -301,12 +301,12 @@ void StEmbeddingQADraw::init()
 
   /// Draw # of events, input MC particle name, library and year
   mCanvas->cd();
-  TPaveText* info = new TPaveText(0.00, 0.95, 0.63, 1.00);
+  TPaveText* info = new TPaveText(0.00, 0.96, 0.70, 1.00);
   info->SetBorderSize(1);
   info->SetFillColor(kBlack);
-  info->SetTextFont(42);
+  info->SetTextFont(43);
   info->SetTextColor(10);
-  info->SetTextSize(0.030);
+  info->SetTextSize(16);
 
   const Int_t nevents = getEntries() ;
   TString neventsName(Form("%d", getEntries())) ;
@@ -320,7 +320,8 @@ void StEmbeddingQADraw::init()
   mMainPad->cd();
 
   TLatex* title = new TLatex(0.1, 0.6, "Embedding QA");
-  title->SetTextSize(0.10);
+  title->SetTextFont(43);
+  title->SetTextSize(44);
   title->Draw();
 
   TString qaName("embedding + real");
@@ -329,7 +330,8 @@ void StEmbeddingQADraw::init()
   }
 
   TLatex* qaTitle = new TLatex(0.12, 0.5, qaName);
-  qaTitle->SetTextSize(0.07);
+  qaTitle->SetTextFont(43);
+  qaTitle->SetTextSize(30);
   qaTitle->Draw();
 
   /// Red (embedding)
@@ -342,7 +344,8 @@ void StEmbeddingQADraw::init()
   lineRealBlack->SetLineColor(kBlack);  lineRealBlack->SetLineWidth(2);
 
   TLegend* colorCode = new TLegend(0.05, 0.15, 0.8, 0.45);
-  colorCode->SetTextSize(0.035);
+  colorCode->SetTextFont(43);
+  colorCode->SetTextSize(18);
   colorCode->SetFillColor(10);
   colorCode->SetHeader("Color code for embedding and real data");
   colorCode->AddEntry(lineRealBlack, "MC (black)", "L");
@@ -352,8 +355,9 @@ void StEmbeddingQADraw::init()
 
   TLatex* note0 = new TLatex(0.1, 0.10, "* matched pairs or contaminated pairs");
   TLatex* note1 = new TLatex(0.1, 0.05, "** black is also used, see legend for each pad");
-  note0->SetTextSize(0.03);
-  note1->SetTextSize(0.03);
+  note0->SetTextFont(43); note1->SetTextFont(43);
+  note0->SetTextSize(16);
+  note1->SetTextSize(16);
   note0->Draw();
   note1->Draw();
 
@@ -372,8 +376,8 @@ void StEmbeddingQADraw::init()
   eventSelections->SetBorderSize(1);
   eventSelections->SetFillColor(10);
   eventSelections->SetTextColor(kBlack);
-  eventSelections->SetTextSize(0.030);
-  eventSelections->SetTextFont(42);
+  eventSelections->SetTextSize(18);
+  eventSelections->SetTextFont(43);
 
   eventSelections->AddText("*** Event selections");
   // z-vertex cut
@@ -403,8 +407,8 @@ void StEmbeddingQADraw::init()
   trackSelections->SetBorderSize(1);
   trackSelections->SetFillColor(10);
   trackSelections->SetTextColor(kBlack);
-  trackSelections->SetTextSize(0.030);
-  trackSelections->SetTextFont(42);
+  trackSelections->SetTextSize(18);
+  trackSelections->SetTextFont(43);
   trackSelections->AddText("*** Track selections");
   trackSelections->AddText(Form("  %1.1f < p_{T} < %1.1f GeV/c", utility->getPtMinCut(), utility->getPtMaxCut())); // pt cut
   trackSelections->AddText(Form("  |#eta| < %1.2f", utility->getEtaCut()));
@@ -729,6 +733,11 @@ TObject* StEmbeddingQADraw::getHistogram(const TString name, const Bool_t isEmbe
 
   LOG_DEBUG << "StEmbeddingQADraw::getHistogram()  get histogram = " << name << endm;
 
+  /// Re-apply the axis style, the histograms in the input files carry their own axis attributes
+  if ( obj->InheritsFrom(TH1::Class()) ) {
+    StEmbeddingQAUtilities::instance()->setStyle(static_cast<TH1*>(obj));
+  }
+
   return obj ;
 }
 
@@ -837,7 +846,7 @@ TPaveText* StEmbeddingQADraw::drawHeader(const TString description,
   header->SetFillColor(kBlack);
   header->SetTextColor(10);
   header->SetTextSize(textSize);
-  header->SetTextFont(42);
+  header->SetTextFont(43);
   header->AddText(description);
   header->Draw();
  
@@ -853,7 +862,7 @@ void StEmbeddingQADraw::drawLegend(const UInt_t id, TH1* hembed, TH1* hreal,
 
   // Use fixed font size
   leg->SetTextFont(43);
-  leg->SetTextSize(15);
+  leg->SetTextSize(16);
 
   leg->AddEntry(hembed, getEmbeddingParticleName(id, doSplit), option) ;
   if(hreal) leg->AddEntry(hreal, getRealParticleName(id, doSplit), option) ;
@@ -1072,6 +1081,10 @@ Bool_t StEmbeddingQADraw::drawVertices() const
   const Double_t vzMin = getVzAcceptedMinimum() ;
   const Double_t vzMax = getVzAcceptedMaximum() ;
   TPaveText* header = initCanvas(Form("Event vertices, offline cuts: %1.1f < v_{z} < %1.1f cm", vzMin, vzMax), 2, 2);
+  for(Int_t i=2; i<=4; i++){
+    TPad* p = (TPad*) mMainPad->GetPad(i);
+    if(p) p->SetRightMargin(0.14);
+  }
 
   /// z-vertex
   mMainPad->cd(1);
@@ -1147,12 +1160,12 @@ Bool_t StEmbeddingQADraw::drawRunEventId() const
   TPaveText* header = initCanvas("Run and event id", 2, 2);
 
   mMainPad->cd(1);
-  TH1* hRunNumber = (TH1D*) mInputEmbedding->Get("hRunNumber");
+  TH1* hRunNumber = (TH1D*) getHistogram("hRunNumber", kTRUE);
   if(!hRunNumber) return kFALSE ;
   hRunNumber->Draw();
 
   mMainPad->cd(2);
-  TH1* hEventId = (TH1D*) mInputEmbedding->Get("hEventId");
+  TH1* hEventId = (TH1D*) getHistogram("hEventId", kTRUE);
   if(!hEventId) return kFALSE ;
   hEventId->Draw();
 
@@ -1160,8 +1173,8 @@ Bool_t StEmbeddingQADraw::drawRunEventId() const
   TPaveText* runlist[2];
   for(Int_t i=0;i<2;i++){
     runlist[i] = new TPaveText(0.1, 0.05, 0.9, 0.95);
-    runlist[i]->SetTextFont(42);
-    runlist[i]->SetTextSize(0.04);
+    runlist[i]->SetTextFont(43);
+    runlist[i]->SetTextSize(14);
     runlist[i]->SetBorderSize(1);
     runlist[i]->SetFillColor(10);
     runlist[i]->AddText("Run id         statistics");
@@ -1222,7 +1235,7 @@ Bool_t StEmbeddingQADraw::drawNumberOfParticles() const
     mMainPad->cd(ic+1);
     mMainPad->GetPad(ic+1)->SetLogy();
 
-    TH1* hNParticles = (TH1D*) mInputEmbedding->Get(Form("hNParticles_%d", ic));
+    TH1* hNParticles = (TH1D*) getHistogram(Form("hNParticles_%d", ic), kTRUE);
     if(!hNParticles) return kFALSE ;
 
     TString title(hNParticles->GetTitle());
@@ -1292,6 +1305,10 @@ Bool_t StEmbeddingQADraw::drawMcTrack() const
   //----------------------------------------------------------------------------------------------------
   // Track-wise informations
   TPaveText* header = initCanvas("MC track QA (2D)", 2, 2);
+  for(Int_t i=1; i<=3; i++){
+    TPad* p = (TPad*) mMainPad->GetPad(i);
+    if(p) p->SetRightMargin(0.14);
+  }
 
   /// pT vs eta
   mMainPad->cd(1);
@@ -1344,6 +1361,11 @@ Bool_t StEmbeddingQADraw::drawMcTrack() const
   hEta->SetTitle("");
   hY  ->SetTitle("");
   hPhi->SetTitle("");
+
+  StEmbeddingQAUtilities::instance()->setStyle(hPt);
+  StEmbeddingQAUtilities::instance()->setStyle(hEta);
+  StEmbeddingQAUtilities::instance()->setStyle(hY);
+  StEmbeddingQAUtilities::instance()->setStyle(hPhi);
 
   hPt ->Sumw2() ;
   hEta->Sumw2() ;
@@ -1459,9 +1481,23 @@ Bool_t StEmbeddingQADraw::drawGeantId() const
   /// pad2: Statistics
   TPaveText* header = initCanvas("Geant id", 1, 2);
 
+  /// Give the plot 70% of the page and the legend 30%
+  mMainPad->GetPad(1)->SetPad(0.0, 0.32, 1.0, 1.0);
+  mMainPad->GetPad(2)->SetPad(0.0, 0.0, 1.0, 0.32);
+  mMainPad->GetPad(2)->SetLeftMargin(0.02);
+  mMainPad->GetPad(2)->SetRightMargin(0.02);
+  mMainPad->GetPad(2)->SetTopMargin(0.02);
+  mMainPad->GetPad(2)->SetBottomMargin(0.02);
+
   /// Draw MC tracks
   TPad* topPad = (TPad*) mMainPad->cd(1);
   topPad->Divide(2, 1);
+  for(Int_t i=1; i<=2; i++){
+    topPad->GetPad(i)->SetLeftMargin(0.16);
+    topPad->GetPad(i)->SetRightMargin(0.04);
+    topPad->GetPad(i)->SetTopMargin(0.10);
+    topPad->GetPad(i)->SetBottomMargin(0.16);
+  }
   topPad->cd(1);
   TH1* hGeantIdMc = (TH1D*) getHistogram("hGeantId_0");
   if(!hGeantIdMc) return kFALSE ;
@@ -1504,8 +1540,9 @@ Bool_t StEmbeddingQADraw::drawGeantId() const
   }
 
   mMainPad->cd(2);
-  TLegend* leg = new TLegend(0.1, 0.2, 0.9, 0.8);
-  leg->SetTextSize(0.05);
+  TLegend* leg = new TLegend(0.05, 0.05, 0.95, 0.95);
+  leg->SetTextFont(43);
+  leg->SetTextSize(16);
   leg->SetFillColor(10);
   leg->SetHeader("Particle informations");
 
@@ -1576,6 +1613,7 @@ Bool_t StEmbeddingQADraw::drawMomentum() const
     if(!hRecoPVsMcP){
       // Draw error messages
       header = initCanvas("Reconstructed momentum vs MC momentum");
+    mMainPad->SetRightMargin(0.14);
       drawErrorMessages(getHistogramName("hRecoPVsMcP", id, kTRUE)) ;
 
       mCanvas->cd();
@@ -1588,11 +1626,17 @@ Bool_t StEmbeddingQADraw::drawMomentum() const
     }
 
     header = initCanvas("Reconstructed momentum vs MC momentum");
+    mMainPad->SetRightMargin(0.14);
 
     hRecoPVsMcP->SetAxisRange(0, mPtMax, "X");
     hRecoPVsMcP->SetAxisRange(0, mPtMax, "Y");
 
     hRecoPVsMcP->SetTitle(getParticleName(mDaughterGeantId[id]));
+    hRecoPVsMcP->GetYaxis()->SetLabelSize(18);
+    hRecoPVsMcP->GetXaxis()->SetLabelSize(16);
+    hRecoPVsMcP->GetYaxis()->SetTitleSize(18);
+    hRecoPVsMcP->GetXaxis()->SetTitleSize(18);
+    hRecoPVsMcP->GetZaxis()->SetLabelSize(16);
 
     hRecoPVsMcP->Draw("colz");
 
@@ -1641,6 +1685,11 @@ Bool_t StEmbeddingQADraw::drawPt() const
     mMainPad->cd(1);
     hdInvPtVsPt->SetAxisRange(0, mPtMax, "X");
     hdInvPtVsPt->SetTitle("");
+    hdInvPtVsPt->GetYaxis()->SetLabelSize(18);
+    hdInvPtVsPt->GetXaxis()->SetLabelSize(16);
+    hdInvPtVsPt->GetYaxis()->SetTitleSize(16);
+    hdInvPtVsPt->GetXaxis()->SetTitleSize(16);
+    hdInvPtVsPt->GetZaxis()->SetLabelSize(16);
     hdInvPtVsPt->Draw("colz");
 
     // Profile
@@ -1652,6 +1701,10 @@ Bool_t StEmbeddingQADraw::drawPt() const
     pdInvPtVsPt->SetLineWidth(2);
     pdInvPtVsPt->SetMinimum(hdInvPtVsPt->GetYaxis()->GetXmin());
     pdInvPtVsPt->SetMaximum(hdInvPtVsPt->GetYaxis()->GetXmax());
+    pdInvPtVsPt->GetYaxis()->SetLabelSize(18);
+    pdInvPtVsPt->GetXaxis()->SetLabelSize(16);
+    pdInvPtVsPt->GetYaxis()->SetTitleSize(16);
+    pdInvPtVsPt->GetXaxis()->SetTitleSize(16);
     pdInvPtVsPt->Draw();
 
     mCanvas->cd();
@@ -1772,20 +1825,12 @@ Bool_t StEmbeddingQADraw::drawProjection2D(const TString name, const Bool_t isMC
     TH2* h2DReal  = (TH2D*) getHistogram(histoName, id, kFALSE);
 
     /// Define canvas Ndivisions
-    header = initCanvas(headerTitle);
+    const Int_t nx = 2;
+    const Int_t ny = (isProjectionX) ? 3 : 4;
+    header = initCanvas(headerTitle, nx, ny);
 
-    Int_t npad = 0 ;
-    Int_t npadMax = 0 ;
-    if( isProjectionX ){
-      mMainPad->Divide(2, 3);
-      npad = 5 ;
-      npadMax = 6 ;
-    }
-    else{
-      mMainPad->Divide(2, 4);
-      npad = 6 ;
-      npadMax = 8 ;
-    }
+    const Int_t npad = (isProjectionX) ? 5 : 6 ;
+    const Int_t npadMax = nx * ny ;
 
     /// Get bins
     /// eta bins = 6 : |eta| < 1.5
@@ -1802,10 +1847,7 @@ Bool_t StEmbeddingQADraw::drawProjection2D(const TString name, const Bool_t isMC
         mPDF->NewPage();
 
         if(header) delete header ;
-        header = initCanvas(headerTitle);
- 
-        if( isProjectionX ) mMainPad->Divide(2, 3);
-        else                mMainPad->Divide(2, 4);
+        header = initCanvas(headerTitle, nx, ny);
         ipad = 1 ;
       }
 
@@ -1855,6 +1897,14 @@ Bool_t StEmbeddingQADraw::drawProjection2D(const TString name, const Bool_t isMC
       }
       hEmbed->SetYTitle(Form("(1/N_{trk})dN/d%s", yTitle.Data()));
 
+      StEmbeddingQAUtilities::instance()->setStyle(hEmbed);
+      if( !isProjectionX ){
+        hEmbed->GetXaxis()->SetTitleOffset(3.2);
+        hEmbed->GetXaxis()->SetLabelSize(13);
+      }
+      if( hReal ) StEmbeddingQAUtilities::instance()->setStyle(hReal);
+      if( hMc )   StEmbeddingQAUtilities::instance()->setStyle(hMc);
+
       mMainPad->cd(ipad) ;
       hEmbed->Draw();
 
@@ -1882,7 +1932,7 @@ Bool_t StEmbeddingQADraw::drawProjection2D(const TString name, const Bool_t isMC
         TLegend* leg = new TLegend(0.0, 0.2, 1.0, 0.8);
         leg->SetFillColor(10);
         leg->SetTextFont(43);
-        leg->SetTextSize(15);
+        leg->SetTextSize(16);
 
         leg->AddEntry(hEmbed, getEmbeddingParticleName(id, kTRUE), "L");
         if(isMC && !isDecay()){
@@ -1975,7 +2025,14 @@ Bool_t StEmbeddingQADraw::drawdEdxVsMomentum(const Bool_t isMcMomentum) const
       return kFALSE ;
     }
 
+    gStyle->SetPadRightMargin(0.15);
     header = initCanvas(headerTitle, 1, 2);
+    mMainPad->GetPad(1)->SetPad(0.0, 0.30, 1.0, 1.0);
+    mMainPad->GetPad(2)->SetPad(0.0, 0.0, 1.0, 0.30);
+    mMainPad->GetPad(2)->SetLeftMargin(0.02);
+    mMainPad->GetPad(2)->SetRightMargin(0.02);
+    mMainPad->GetPad(2)->SetTopMargin(0.02);
+    mMainPad->GetPad(2)->SetBottomMargin(0.02);
 
     hdEdxVsMomEmbed->SetLineColor(kRed);
     hdEdxVsMomEmbed->SetMarkerColor(kRed);
@@ -2013,9 +2070,10 @@ Bool_t StEmbeddingQADraw::drawdEdxVsMomentum(const Bool_t isMcMomentum) const
     mMainPad->cd(2);
 
     const StEmbeddingQAUtilities* utility = StEmbeddingQAUtilities::instance() ;
-    TLegend* leg = new TLegend(0.1, 0.25, 0.9, 0.9);
+    TLegend* leg = new TLegend(0.05, 0.1, 0.95, 0.9);
     leg->SetFillColor(10);
-    leg->SetTextSize(0.05);
+    leg->SetTextFont(43);
+    leg->SetTextSize(16);
     leg->AddEntry( hdEdxVsMomEmbed, getEmbeddingParticleName(id), "L");
     if( hdEdxVsMomReal )    leg->AddEntry( hdEdxVsMomReal, "Real data", "L");
     if( hdEdxVsMomPidReal ) leg->AddEntry( hdEdxVsMomPidReal, Form("Real data with PID cut (#sigma<2) %s",utility->getBTofPid()?"BTOF":"TPC"), "L");
@@ -2032,6 +2090,7 @@ Bool_t StEmbeddingQADraw::drawdEdxVsMomentum(const Bool_t isMcMomentum) const
     /// 1D projections for each momentum bin
     ///  From 0.2 GeV/c to 5.0 GeV/c (5*5)
     //----------------------------------------------------------------------------------------------------
+    gStyle->SetPadRightMargin(0.05);
     headerTitle = "Projection of dE/dx for each p bin";
 //    header = initCanvas(headerTitle, 3, 3);
     header = initCanvas(headerTitle, 2, 4);
@@ -2104,6 +2163,9 @@ Bool_t StEmbeddingQADraw::drawdEdxVsMomentum(const Bool_t isMcMomentum) const
 
       hdEdxEmbed->SetTitle(Form("%1.1f < %s p < %1.1f GeV/c", ptMin, momName.Data(), ptMax));
       hdEdxEmbed->SetYTitle("(1/N_{trk})dN/d(dE/dx)");
+
+      StEmbeddingQAUtilities::instance()->setStyle(hdEdxEmbed);
+      if( hdEdxReal ) StEmbeddingQAUtilities::instance()->setStyle(hdEdxReal);
 
       mMainPad->cd(ipad);
       hdEdxEmbed->Draw("h");
@@ -2187,7 +2249,7 @@ Bool_t StEmbeddingQADraw::drawdEdxVsMomentum(const Bool_t isMcMomentum) const
       TLegend* leg = new TLegend(0.23, 0.86, 0.92, 0.99);
       leg->SetBorderSize(1);
       leg->SetTextFont(43);
-      leg->SetTextSize(15);
+      leg->SetTextSize(16);
       leg->SetFillColor(10);
 
       if( i == 0 ){
@@ -2259,12 +2321,14 @@ Bool_t StEmbeddingQADraw::drawNHit() const
 
     // pt integrated
     TPaveText* header = initCanvas(headerTitle);
+    mMainPad->SetRightMargin(0.14);
 
     // Maximum pt = 5 GeV/c for ncommon hit histogram
     hNCommonHitVsNHit->SetAxisRange(0.2, 5.0);
     TH2* hNCommonHitVsNHit2D = (TH2D*) hNCommonHitVsNHit->Project3D("zy");
     hNCommonHitVsNHit2D->SetName(Form("hNCommonHitVsNHit2D_%d", id));
     hNCommonHitVsNHit2D->SetTitle(Form("%1.1f < p_{T} < %1.1f GeV/c", 0.2, 5.0));
+    StEmbeddingQAUtilities::instance()->setStyle(hNCommonHitVsNHit2D);
     hNCommonHitVsNHit2D->Draw("colz");
 
     mCanvas->cd();
@@ -2282,6 +2346,10 @@ Bool_t StEmbeddingQADraw::drawNHit() const
     }
     for(Int_t jpt=0; jpt<2; jpt++) {
       TPaveText* header = initCanvas(headerTitle, 2, 3);
+      for(Int_t i=1; i<=6; i++){
+        TPad* p = (TPad*) mMainPad->GetPad(i);
+        if(p) p->SetRightMargin(0.14);
+      }
 
       const Int_t npt = hNCommonHitVsNHit->GetNbinsX()/2 ;
       for(Int_t ipt=0; ipt<npt; ipt++) {
@@ -2295,6 +2363,7 @@ Bool_t StEmbeddingQADraw::drawNHit() const
         hNCommonHitVsNHit2D = (TH2D*) hNCommonHitVsNHit->Project3D("zy");
         hNCommonHitVsNHit2D->SetName(Form("hNCommonHitVsNHit2D_%d_%d_%d", id, ipt, jpt));
         hNCommonHitVsNHit2D->SetTitle(Form("%1.1f < p_{T} < %1.1f GeV/c", ptmin, ptmax));
+        StEmbeddingQAUtilities::instance()->setStyle(hNCommonHitVsNHit2D);
         hNCommonHitVsNHit2D->Draw("colz");
       }
       mCanvas->cd();
@@ -2326,6 +2395,9 @@ Bool_t StEmbeddingQADraw::drawProjection3D(const TString name) const
 
   TString nameLower(name);
   nameLower.ToLower();
+
+  const Double_t oldRightMargin = gStyle->GetPadRightMargin();
+  gStyle->SetPadRightMargin(0.05);
 
   TString headerTitle(Form("%s distribution for (p_{T}, #eta) slices", name.Data()));
   for(UInt_t id=0; id<mDaughterGeantId.size(); id++){
@@ -2362,7 +2434,8 @@ Bool_t StEmbeddingQADraw::drawProjection3D(const TString name) const
       TString pt(Form("%1.1f < p_{T} < %1.1f (GeV/c)", ptMin+ipt*ptBin, ptMin+(ipt+1)*ptBin));
       if( ipt == 0 ) pt = Form("%1.1f < p_{T} < %1.1f (GeV/c)", 0.1, ptMin+(ipt+1)*ptBin);
 
-      TPaveText* header = initCanvas(headerTitle, 2, 3);
+      const TString pageTitle(Form("%s distribution for %s", name.Data(), pt.Data()));
+      TPaveText* header = initCanvas(pageTitle, 2, 3);
 
       const Int_t npad = 5 ;
       const Int_t npadMax = 6 ;
@@ -2374,7 +2447,7 @@ Bool_t StEmbeddingQADraw::drawProjection3D(const TString name) const
           mPDF->NewPage();
 
           if(header) delete header ;
-          header = initCanvas(headerTitle, 2, 3);
+          header = initCanvas(pageTitle, 2, 3);
 
           ipad = 1 ;
         }
@@ -2404,8 +2477,11 @@ Bool_t StEmbeddingQADraw::drawProjection3D(const TString name) const
           hEmbed->SetMaximum( hEmbed->GetMaximum() * 1.2 );
         }
 
-        hEmbed->SetTitle(eta + ", " + pt);
+        hEmbed->SetTitle(eta);
         hEmbed->SetYTitle(Form("(1/N_{trk})dN/d%s", name.Data())) ;
+
+        StEmbeddingQAUtilities::instance()->setStyle(hEmbed);
+        if( hReal ) StEmbeddingQAUtilities::instance()->setStyle(hReal);
 
         mMainPad->cd(ipad);
         hEmbed->Draw();
@@ -2433,6 +2509,9 @@ Bool_t StEmbeddingQADraw::drawProjection3D(const TString name) const
 // 
 //  mPDF->NewPage() ;
 
+  // Restore the right margin used by the caller
+  gStyle->SetPadRightMargin(oldRightMargin);
+
   // Back to the original mode
   if( isBatch ) gROOT->SetBatch(kTRUE);  // Stay batch mode if you've started the macro by batch mode
   else          gROOT->SetBatch(kFALSE); // Exit batch mode if you've not
@@ -2450,7 +2529,26 @@ TPaveText* StEmbeddingQADraw::initCanvas(const TString headerTitle, const Int_t 
   TPaveText* header = drawHeader(headerTitle);
 
   mMainPad->cd();
-  if( nx != 0 && ny != 0 ) mMainPad->Divide(nx, ny);
+  if( nx != 0 && ny != 0 ){
+    mMainPad->Divide(nx, ny);
+    /// Give every sub-pad enough room for pixel-sized labels and titles
+    for(Int_t i=1; i<=nx*ny; i++){
+      TPad* pad = (TPad*) mMainPad->GetPad(i);
+      if( !pad ) continue;
+      if (ny >= 4) {
+        pad->SetLeftMargin(0.16);
+        pad->SetRightMargin(0.04);
+        pad->SetTopMargin(0.10);
+        pad->SetBottomMargin(0.24);
+      } else {
+        pad->SetLeftMargin(0.16);
+        pad->SetRightMargin(0.04);
+        pad->SetTopMargin(0.10);
+        pad->SetBottomMargin(0.16);
+      }
+    }
+    mMainPad->cd();
+  }
 
   return header ;
 }
@@ -2538,7 +2636,8 @@ Bool_t StEmbeddingQADraw::finish()
   mMainPad->Clear();
 
   TLatex* title = new TLatex(0.1, 0.6, "End of QA");
-  title->SetTextSize(0.1);
+  title->SetTextFont(43);
+  title->SetTextSize(40);
   title->Draw();
 
   mCanvas->cd();

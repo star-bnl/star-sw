@@ -339,8 +339,8 @@ void StEmbeddingQAUtilities::setStyle() const
 {
   // Set styles for ROOT
 
-  /// Set font id (=42)
-  const Int_t font = 42;
+  /// Set font id (=43, pixel based so text has the same size on every pad)
+  const Int_t font = 43;
 
   //_______________________________________________________________
   /// Do not display statistics
@@ -356,10 +356,10 @@ void StEmbeddingQAUtilities::setStyle() const
   gStyle->SetFrameLineWidth(2);
   gStyle->SetPadTickX(1);
   gStyle->SetPadTickY(1);
-  gStyle->SetPadRightMargin(0.15);
-  gStyle->SetPadLeftMargin(0.21);
+  gStyle->SetPadRightMargin(0.04);
+  gStyle->SetPadLeftMargin(0.16);
   gStyle->SetPadTopMargin(0.10);
-  gStyle->SetPadBottomMargin(0.20);
+  gStyle->SetPadBottomMargin(0.16);
 
   //_______________________________________________________________
   ///  Set fill color (=10) for Statistics
@@ -367,7 +367,7 @@ void StEmbeddingQAUtilities::setStyle() const
 
   //_______________________________________________________________
   ///  Set Text size and font
-  gStyle->SetTextSize(0.07);
+  gStyle->SetTextSize(16);
   gStyle->SetTextFont(font);
 
   //_______________________________________________________________
@@ -376,25 +376,29 @@ void StEmbeddingQAUtilities::setStyle() const
   gStyle->SetNdivisions(505,"XYZ");
 
   /// Set label size, offset and font
-  gStyle->SetLabelSize(0.07, "XYZ");
-  gStyle->SetLabelOffset(0.011, "XYZ");
+  gStyle->SetLabelSize(14, "XYZ");
+  gStyle->SetLabelOffset(0.010, "XYZ");
   gStyle->SetLabelFont(font, "XYZ");
 
   /// Set title size, offset and font for x/y/z axes
-  gStyle->SetTitleSize(0.085, "XYZ");
-  gStyle->SetTitleOffset(1.05, "X");
-  gStyle->SetTitleOffset(1.18, "Y");
+  gStyle->SetTitleSize(16, "X");
+  gStyle->SetTitleSize(14, "Y");
+  gStyle->SetTitleSize(14, "Z");
+  gStyle->SetTitleOffset(2.8, "X");
+  gStyle->SetTitleOffset(3.2, "Y");
+  gStyle->SetTitleOffset(2.5, "Z");
   gStyle->SetTitleFont(font, "XYZ");
 
-  /// Set pad title font
-  gStyle->SetTitleFont(42, "t"); // Set pad title font if the option is not "X or Y or Z"
+  /// Set pad title font and size
+  gStyle->SetTitleFont(font, "t"); // Set pad title font if the option is not "X or Y or Z"
+  gStyle->SetTitleSize(15, "t");
 
   /// Set title style for histograms
-  gStyle->SetTitleH(0.07);
-  gStyle->SetTitleW(0.6);
   gStyle->SetTitleBorderSize(0);
   gStyle->SetTitleFillColor(10);
-  gStyle->SetTitleX(0.1);
+  gStyle->SetTitleAlign(22);
+  gStyle->SetTitleX(0.5);
+  gStyle->SetTitleY(0.94);
 
   //_______________________________________________________________
   /// Set Legend border size (=0)
@@ -402,9 +406,9 @@ void StEmbeddingQAUtilities::setStyle() const
 
   /// Set date attributes
   gStyle->SetOptDate(3);
-  gStyle->GetAttDate()->SetTextFont(52);
+  gStyle->GetAttDate()->SetTextFont(font);
   gStyle->GetAttDate()->SetTextColor(10);
-  gStyle->GetAttDate()->SetTextSize(0.03);
+  gStyle->GetAttDate()->SetTextSize(14);
 }
 
 //____________________________________________________________________________________________________
@@ -414,20 +418,21 @@ void StEmbeddingQAUtilities::setStyle(TH1* h) const
 
   LOG_DEBUG << "setStyle() for " << h->GetName() << endm;
 
-  /// Set font (=42) for x/y/z axes
-  const Int_t font = 42 ;
+  /// Set font (=43, pixel based) for x/y/z axes
+  const Int_t font = 43 ;
   h->GetXaxis()->SetTitleFont(font);
   h->GetYaxis()->SetTitleFont(font);
   h->GetZaxis()->SetTitleFont(font);
 
   /// Set title size and offset for x/y/z axes
-  h->SetTitleSize(0.085, "X"); h->SetTitleSize(0.085, "Y"); h->SetTitleSize(0.085, "Z");
-  h->SetTitleOffset(1.05, "X");
-  h->SetTitleOffset(1.18, "Y");
+  h->SetTitleSize(16, "X"); h->SetTitleSize(14, "Y"); h->SetTitleSize(14, "Z");
+  h->SetTitleOffset(2.8, "X");
+  h->SetTitleOffset(3.2, "Y");
+  h->SetTitleOffset(2.5, "Z");
 
   /// Set label size, offset, font and Ndivisions for x/y/z axes
-  h->SetLabelSize(0.07, "X"); h->SetLabelSize(0.07, "Y"); h->SetLabelSize(0.07, "Z");
-  h->SetLabelOffset(0.011, "X"); h->SetLabelOffset(0.011, "Y"); h->SetLabelOffset(0.011, "Z");
+  h->SetLabelSize(14, "X"); h->SetLabelSize(14, "Y"); h->SetLabelSize(14, "Z");
+  h->SetLabelOffset(0.010, "X"); h->SetLabelOffset(0.010, "Y"); h->SetLabelOffset(0.010, "Z");
   h->SetLabelFont(font, "X"); h->SetLabelFont(font, "Y"); h->SetLabelFont(font, "Z");
   h->SetNdivisions(505,"X"); h->SetNdivisions(505,"Y"); h->SetNdivisions(505,"Z");
 
