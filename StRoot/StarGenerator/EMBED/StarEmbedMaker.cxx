@@ -51,7 +51,7 @@ int StarEmbedMaker::Init() {
 //_____________________________________________________________________________
 void StarEmbedMaker::SetInputFile(const char* filename){ 
   mFilename = filename; 
-  LOG_INFO << "StarEmbedMaker::Make  " << mFilename << endm;
+  LOG_INFO << "StarEmbedMaker::Make " << mFilename << endm;
   mFile     = TFile::Open(mFilename.c_str());                                    assert(mFile);
   mTree     = dynamic_cast<TTree*>( mFile->Get("Tag") );                         assert(mTree);
 
@@ -150,14 +150,14 @@ int StarEmbedMaker::Make()
     double vzmin = DAttr("vzmin");
     double vzmax = DAttr("vzmax");
     if ( vr2 > vrcut*vrcut || mVertexZ < vzmin || mVertexZ > vzmax ) {
-      LOG_INFO << "StarEmbedMaker::Make  Event " << EvtHddr->GetEventNumber()
+      LOG_INFO << "StarEmbedMaker::Make Event " << EvtHddr->GetEventNumber()
 	       << " has tags with vertex at (" << mVertexX << "," << mVertexY << "," << mVertexZ
 	       << "), vr = " << sqrt(vr2)
 	       << " - out of Vz or Vr range, skipping." << endm;
       return kStSKIP;
     }
 
-    LOG_INFO << "StarEmbedMaker::Make  Event " << EvtHddr->GetEventNumber()
+    LOG_INFO << "StarEmbedMaker::Make Event " << EvtHddr->GetEventNumber()
 	     << " has tags with vertex at (" << mVertexX << "," << mVertexY << "," << mVertexZ
 	     << "), vr = " << sqrt(vr2)
 	     << " - within requested Vz and Vr range." << endm;
@@ -188,7 +188,7 @@ int StarEmbedMaker::Make()
 	int trig = mTriggerId[i]; 
 	if ( trig ) { trigs += trig; trigs += " "; }
       }
-      LOG_INFO << "StarEmbedMaker::Make  Event " << EvtHddr->GetEventNumber()
+      LOG_INFO << "StarEmbedMaker::Make Event " << EvtHddr->GetEventNumber()
 	       << " did not find trigger id(s) " 
 	       << endm;
       return kStSKIP;
@@ -226,7 +226,7 @@ int StarEmbedMaker::Make()
   LOG_INFO << "StarEmbedMaker::Make Setting vertex to " << mVertexX << " " << mVertexY << " " << mVertexZ << endm;
   LOG_INFO << "StarEmbedMaker::Make Setting vsigma to " << mSigmaX << " " << mSigmaY << " " << mSigmaZ << endm;
 
-  LOG_INFO << "StarEmbedMaker::Make  Event " << EvtHddr->GetEventNumber()
+  LOG_INFO << "StarEmbedMaker::Make Event " << EvtHddr->GetEventNumber()
 	   << " has tags with vertex errors of (" << mSigmaX << " " << mSigmaY << " " << mSigmaZ 
 	   << ")" << endm;
 
@@ -245,7 +245,7 @@ int StarEmbedMaker::Make()
 	     << mSigmaZ << endm;
   }
   else {
-    LOG_WARN << "StarEmbedMaker::Make  a fixed vertex finder is not in the chain, vertex position and errors are not set!" << endm;
+    LOG_WARN << "StarEmbedMaker::Make a fixed vertex finder is not in the chain, vertex position and errors are not set!" << endm;
   }
 
   SetVertex( mVertexX, mVertexY, mVertexZ );
