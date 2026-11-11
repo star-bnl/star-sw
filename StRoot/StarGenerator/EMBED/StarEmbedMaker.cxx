@@ -68,6 +68,10 @@ void StarEmbedMaker::SetInputFile(const char* filename){
   mTree->SetBranchAddress( "GlobalTag.primaryVertexFlag",&mPrimaryVertexFlag);
   mRun = mEvent = -1;
   mVertexX = mVertexY = mVertexZ = mSigmaX = mSigmaY = mSigmaZ = -9E9;
+
+  // Index run/event once; TTree::Draw used to scan the whole tag tree per event.
+  Long64_t nindex = mTree->BuildIndex( "EvtHddr.mRunNumber", "EvtHddr.mEventNumber" );
+  if ( nindex < 0 ) LOG_ERROR << "Could not build run/event index on " << mFilename << endm;
 }
 //_____________________________________________________________________________
 void StarEmbedMaker::Clear(const Option_t* opts )
@@ -101,14 +105,12 @@ int StarEmbedMaker::Make()
   }
 
   // Get the tags file entry from the current run and event number
-  int valid = mTree->Draw("Entry$",Form("(mRunNumber==%i) && (mEventNumber==%i)",EvtHddr->GetRunNumber(),EvtHddr->GetEventNumber()),"goff");
-  if ( 1 != valid ) {
+  mCurrentEntry = mTree->GetEntryNumberWithIndex( EvtHddr->GetRunNumber(), EvtHddr->GetEventNumber() );
+  if ( mCurrentEntry < 0 ) {
     LOG_ERROR << "StarEmbedMaker::Make Run/Event = " << EvtHddr->GetRunNumber() << "/" << EvtHddr->GetEventNumber() 
-	      << " has been found in tag file" << valid << " times" <<  endm;
+	      << " has not been found in tag file" << endm;
     return kStSKIP;
   }
-
-  mCurrentEntry = (int)mTree->GetV1()[0];
 
   LOG_INFO << "StarEmbedMaker::Make Run/Event = " << EvtHddr->GetRunNumber() << "/" << EvtHddr->GetEventNumber() 
 	   << " has been found in tag file at entry " << mCurrentEntry << endm;
