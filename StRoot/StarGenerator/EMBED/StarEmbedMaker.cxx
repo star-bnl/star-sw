@@ -51,7 +51,7 @@ int StarEmbedMaker::Init() {
 //_____________________________________________________________________________
 void StarEmbedMaker::SetInputFile(const char* filename){ 
   mFilename = filename; 
-  LOG_INFO << mFilename << endm;
+  LOG_INFO << "StarEmbedMaker::Make  " << mFilename << endm;
   mFile     = TFile::Open(mFilename.c_str());                                    assert(mFile);
   mTree     = dynamic_cast<TTree*>( mFile->Get("Tag") );                         assert(mTree);
 
@@ -71,7 +71,7 @@ void StarEmbedMaker::SetInputFile(const char* filename){
 
   // Index run/event once; TTree::Draw used to scan the whole tag tree per event.
   Long64_t nindex = mTree->BuildIndex( "EvtHddr.mRunNumber", "EvtHddr.mEventNumber" );
-  if ( nindex < 0 ) LOG_ERROR << "Could not build run/event index on " << mFilename << endm;
+  if ( nindex < 0 ) LOG_ERROR << "StarEmbedMaker::Make Could not build run/event index on " << mFilename << endm;
 }
 //_____________________________________________________________________________
 void StarEmbedMaker::Clear(const Option_t* opts )
@@ -141,7 +141,7 @@ int StarEmbedMaker::Make()
   if ( skipmode ) {
   
     if ( fabs(mVertexX)<0.1E-7 && fabs(mVertexY)<0.1E-7 && fabs(mVertexZ)<0.1E-7 ) {
-      LOG_INFO << "Skip on no primary vertex" << endm;
+      LOG_INFO << "StarEmbedMaker::Make Skip on no primary vertex" << endm;
       return kStSKIP;
     }
 
@@ -170,7 +170,7 @@ int StarEmbedMaker::Make()
 	int trig = mTriggerId[i]; 
 	if ( trig ) {
 	  fired[trig]++;
-	  LOG_INFO << "... trigger id " << trig << " in this event ..." <<endm;
+	  LOG_INFO << "StarEmbedMaker::Make ... trigger id " << trig << " in this event ..." <<endm;
 	}
       }      
       std::vector<int> reqtrgs = triglist( SAttr("triggers"), " " );
@@ -178,7 +178,7 @@ int StarEmbedMaker::Make()
 	bool go = fired[trg];
 	if (go) {
 	  passTriggerRequirement = true;
-	  LOG_INFO << "Got trigger id " << trg << endl;
+	  LOG_INFO << "StarEmbedMaker::Make Got trigger id " << trg << endl;
 	}
       }
     }
@@ -214,19 +214,19 @@ int StarEmbedMaker::Make()
 	double eventmult=DAttr("eventmult");
 	int ntrack = std::max( eventmult * mNumberOfPrimaries, DAttr("minMult") );
 	mk->SetAttr("ntrack", ntrack );
-	LOG_INFO << "eventmult=" << eventmult << endm;
-	LOG_INFO << "numberOfPrimaries = " << mNumberOfPrimaries << endm;
-	LOG_INFO << "minMult = " << DAttr("minMult") << endm;
-	LOG_INFO << "Setting ntrack=" << ntrack << endm;
+	LOG_INFO << "StarEmbedMaker::Make eventmult=" << eventmult << endm;
+	LOG_INFO << "StarEmbedMaker::Make numberOfPrimaries = " << mNumberOfPrimaries << endm;
+	LOG_INFO << "StarEmbedMaker::Make minMult = " << DAttr("minMult") << endm;
+	LOG_INFO << "StarEmbedMaker::Make Setting ntrack=" << ntrack << endm;
       }
     }
   }
 
 
-  LOG_INFO << "Setting vertex to " << mVertexX << " " << mVertexY << " " << mVertexZ << endm;
-  LOG_INFO << "Setting vsigma to " << mSigmaX << " " << mSigmaY << " " << mSigmaZ << endm;
+  LOG_INFO << "StarEmbedMaker::Make Setting vertex to " << mVertexX << " " << mVertexY << " " << mVertexZ << endm;
+  LOG_INFO << "StarEmbedMaker::Make Setting vsigma to " << mSigmaX << " " << mSigmaY << " " << mSigmaZ << endm;
 
-  LOG_INFO << "StPrepEmbedMaker::Make  Event " << EvtHddr->GetEventNumber()
+  LOG_INFO << "StarEmbedMaker::Make  Event " << EvtHddr->GetEventNumber()
 	   << " has tags with vertex errors of (" << mSigmaX << " " << mSigmaY << " " << mSigmaZ 
 	   << ")" << endm;
 
