@@ -51,7 +51,7 @@ int StarEmbedMaker::Init() {
 //_____________________________________________________________________________
 void StarEmbedMaker::SetInputFile(const char* filename){ 
   mFilename = filename; 
-  LOG_INFO << mFilename << endm;
+  LOG_INFO << "StarEmbedMaker::Make " << mFilename << endm;
   mFile     = TFile::Open(mFilename.c_str());                                    assert(mFile);
   mTree     = dynamic_cast<TTree*>( mFile->Get("Tag") );                         assert(mTree);
 
@@ -68,6 +68,10 @@ void StarEmbedMaker::SetInputFile(const char* filename){
   mTree->SetBranchAddress( "GlobalTag.primaryVertexFlag",&mPrimaryVertexFlag);
   mRun = mEvent = -1;
   mVertexX = mVertexY = mVertexZ = mSigmaX = mSigmaY = mSigmaZ = -9E9;
+
+  // Index run/event once; TTree::Draw used to scan the whole tag tree per event.
+  Long64_t nindex = mTree->BuildIndex( "EvtHddr.mRunNumber", "EvtHddr.mEventNumber" );
+  if ( nindex < 0 ) LOG_ERROR << "StarEmbedMaker::Make Could not build run/event index on " << mFilename << endm;
 }
 //_____________________________________________________________________________
 void StarEmbedMaker::Clear(const Option_t* opts )
@@ -101,14 +105,12 @@ int StarEmbedMaker::Make()
   }
 
   // Get the tags file entry from the current run and event number
-  int valid = mTree->Draw("Entry$",Form("(mRunNumber==%i) && (mEventNumber==%i)",EvtHddr->GetRunNumber(),EvtHddr->GetEventNumber()),"goff");
-  if ( 1 != valid ) {
+  mCurrentEntry = mTree->GetEntryNumberWithIndex( EvtHddr->GetRunNumber(), EvtHddr->GetEventNumber() );
+  if ( mCurrentEntry < 0 ) {
     LOG_ERROR << "StarEmbedMaker::Make Run/Event = " << EvtHddr->GetRunNumber() << "/" << EvtHddr->GetEventNumber() 
-	      << " has been found in tag file" << valid << " times" <<  endm;
+	      << " has not been found in tag file" << endm;
     return kStSKIP;
   }
-
-  mCurrentEntry = (int)mTree->GetV1()[0];
 
   LOG_INFO << "StarEmbedMaker::Make Run/Event = " << EvtHddr->GetRunNumber() << "/" << EvtHddr->GetEventNumber() 
 	   << " has been found in tag file at entry " << mCurrentEntry << endm;
@@ -139,7 +141,7 @@ int StarEmbedMaker::Make()
   if ( skipmode ) {
   
     if ( fabs(mVertexX)<0.1E-7 && fabs(mVertexY)<0.1E-7 && fabs(mVertexZ)<0.1E-7 ) {
-      LOG_INFO << "Skip on no primary vertex" << endm;
+      LOG_INFO << "StarEmbedMaker::Make Skip on no primary vertex" << endm;
       return kStSKIP;
     }
 
@@ -148,14 +150,14 @@ int StarEmbedMaker::Make()
     double vzmin = DAttr("vzmin");
     double vzmax = DAttr("vzmax");
     if ( vr2 > vrcut*vrcut || mVertexZ < vzmin || mVertexZ > vzmax ) {
-      LOG_INFO << "StarEmbedMaker::Make  Event " << EvtHddr->GetEventNumber()
+      LOG_INFO << "StarEmbedMaker::Make Event " << EvtHddr->GetEventNumber()
 	       << " has tags with vertex at (" << mVertexX << "," << mVertexY << "," << mVertexZ
 	       << "), vr = " << sqrt(vr2)
 	       << " - out of Vz or Vr range, skipping." << endm;
       return kStSKIP;
     }
 
-    LOG_INFO << "StarEmbedMaker::Make  Event " << EvtHddr->GetEventNumber()
+    LOG_INFO << "StarEmbedMaker::Make Event " << EvtHddr->GetEventNumber()
 	     << " has tags with vertex at (" << mVertexX << "," << mVertexY << "," << mVertexZ
 	     << "), vr = " << sqrt(vr2)
 	     << " - within requested Vz and Vr range." << endm;
@@ -168,7 +170,7 @@ int StarEmbedMaker::Make()
 	int trig = mTriggerId[i]; 
 	if ( trig ) {
 	  fired[trig]++;
-	  LOG_INFO << "... trigger id " << trig << " in this event ..." <<endm;
+	  LOG_INFO << "StarEmbedMaker::Make ... trigger id " << trig << " in this event ..." <<endm;
 	}
       }      
       std::vector<int> reqtrgs = triglist( SAttr("triggers"), " " );
@@ -176,7 +178,7 @@ int StarEmbedMaker::Make()
 	bool go = fired[trg];
 	if (go) {
 	  passTriggerRequirement = true;
-	  LOG_INFO << "Got trigger id " << trg << endl;
+	  LOG_INFO << "StarEmbedMaker::Make Got trigger id " << trg << endl;
 	}
       }
     }
@@ -186,7 +188,7 @@ int StarEmbedMaker::Make()
 	int trig = mTriggerId[i]; 
 	if ( trig ) { trigs += trig; trigs += " "; }
       }
-      LOG_INFO << "StarEmbedMaker::Make  Event " << EvtHddr->GetEventNumber()
+      LOG_INFO << "StarEmbedMaker::Make Event " << EvtHddr->GetEventNumber()
 	       << " did not find trigger id(s) " 
 	       << endm;
       return kStSKIP;
@@ -212,19 +214,19 @@ int StarEmbedMaker::Make()
 	double eventmult=DAttr("eventmult");
 	int ntrack = std::max( eventmult * mNumberOfPrimaries, DAttr("minMult") );
 	mk->SetAttr("ntrack", ntrack );
-	LOG_INFO << "eventmult=" << eventmult << endm;
-	LOG_INFO << "numberOfPrimaries = " << mNumberOfPrimaries << endm;
-	LOG_INFO << "minMult = " << DAttr("minMult") << endm;
-	LOG_INFO << "Setting ntrack=" << ntrack << endm;
+	LOG_INFO << "StarEmbedMaker::Make eventmult=" << eventmult << endm;
+	LOG_INFO << "StarEmbedMaker::Make numberOfPrimaries = " << mNumberOfPrimaries << endm;
+	LOG_INFO << "StarEmbedMaker::Make minMult = " << DAttr("minMult") << endm;
+	LOG_INFO << "StarEmbedMaker::Make Setting ntrack=" << ntrack << endm;
       }
     }
   }
 
 
-  LOG_INFO << "Setting vertex to " << mVertexX << " " << mVertexY << " " << mVertexZ << endm;
-  LOG_INFO << "Setting vsigma to " << mSigmaX << " " << mSigmaY << " " << mSigmaZ << endm;
+  LOG_INFO << "StarEmbedMaker::Make Setting vertex to " << mVertexX << " " << mVertexY << " " << mVertexZ << endm;
+  LOG_INFO << "StarEmbedMaker::Make Setting vsigma to " << mSigmaX << " " << mSigmaY << " " << mSigmaZ << endm;
 
-  LOG_INFO << "StPrepEmbedMaker::Make  Event " << EvtHddr->GetEventNumber()
+  LOG_INFO << "StarEmbedMaker::Make Event " << EvtHddr->GetEventNumber()
 	   << " has tags with vertex errors of (" << mSigmaX << " " << mSigmaY << " " << mSigmaZ 
 	   << ")" << endm;
 
@@ -243,7 +245,7 @@ int StarEmbedMaker::Make()
 	     << mSigmaZ << endm;
   }
   else {
-    LOG_WARN << "StarEmbedMaker::Make  a fixed vertex finder is not in the chain, vertex position and errors are not set!" << endm;
+    LOG_WARN << "StarEmbedMaker::Make a fixed vertex finder is not in the chain, vertex position and errors are not set!" << endm;
   }
 
   SetVertex( mVertexX, mVertexY, mVertexZ );
