@@ -216,8 +216,8 @@ class StEmbeddingQADraw {
 
     /// Header for each QA (title for QA plots, daughter particle name etc)
     TPaveText* drawHeader(const TString description,
-        const Double_t x1=0.0, const Double_t y1=0.9, const Double_t x2=1.0, const Double_t y2=0.95, 
-        const Double_t textSize = 0.032) const;
+        const Double_t x1=0.0, const Double_t y1=0.9, const Double_t x2=1.0, const Double_t y2=0.96,
+        const Double_t textSize = 20) const;
 
     /// Draw legend
     void drawLegend(const UInt_t id, TH1* hembed, TH1* hreal, const Option_t* option="L",
@@ -298,4 +298,3 @@ inline const Char_t* StEmbeddingQADraw::getProduction() const { return mProducti
 inline Int_t StEmbeddingQADraw::getGeantId()            const { return mGeantId ; }
 
 #endif
-

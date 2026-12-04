@@ -375,14 +375,15 @@ Bool_t StEmbeddingQA::book(const TString outputFileName)
   utility->setStyle( mhRunNumber ) ;
 
   for(UInt_t ic=0; ic<StEmbeddingQAConst::mNCategory; ic++){
+    TString cattitle=utility->getCategoryTitle(ic);
     mhNParticles[ic] = new TH1D(Form("hNParticles_%d", ic), 
-        Form("Number of particles per event, %s", utility->getCategoryTitle(ic).Data()), 1000, 0, 1000);
+        Form("Number of particles per event, %s", cattitle.Data()), 1000, 0, 1000);
     mhNParticles[ic]->SetXTitle("# of particles / event");
 
     utility->setStyle(mhNParticles[ic]);
 
     // Initialize geantid histogram. Increase the bin and maximum in order to cover id > 10k
-    mhGeantId[ic] = new TH1D(Form("hGeantId_%d", ic), Form("Geantid, %s", utility->getCategoryTitle(ic).Data()), 100000, 0, 100000) ;
+    mhGeantId[ic] = new TH1D(Form("hGeantId_%d", ic), Form("Geantid, %s", cattitle.Data()), 100000, 0, 100000) ;
     mhGeantId[ic]->SetXTitle("Geantid");
 
     utility->setStyle(mhGeantId[ic]);
@@ -462,7 +463,7 @@ Bool_t StEmbeddingQA::fillEmbedding(const TString inputFileName)
   //   enum Category { MC,MATCHED,MERGED,SPLIT,CONTAM,GHOST,MATGLOB};
 
   const Long64_t nentries = tree->GetEntries();
-  LOG_INFO << Form("    OPEN %s,  # of event = %10d", inputFileName.Data(), nentries) << endm;
+  LOG_DEBUG << Form("    OPEN %s,  # of event = %10lld", inputFileName.Data(), nentries) << endm;
 
   /// Loop over all events
   for (Int_t ievent=0; ievent<nentries;ievent++) {
@@ -508,9 +509,9 @@ Bool_t StEmbeddingQA::fillEmbedding(const TString inputFileName)
 
       const Int_t nevents = (Int_t)mhVz->GetEntries();
       if( nevents % 100 == 0 && nTrack > 0 ){
+	TString catname = StEmbeddingQAUtilities::instance()->getCategoryName(categoryid);
         LOG_INFO << Form("####  accept/throw=%10d/%10d, category=%10s, ntrack=%10d",
-            (Int_t)mhVzAccepted->GetEntries(), nevents, 
-            StEmbeddingQAUtilities::instance()->getCategoryName(categoryid).Data(), nTrack)
+			 (Int_t)mhVzAccepted->GetEntries(), nevents, catname.Data(),nTrack)
           << endm;
       }
 
@@ -573,8 +574,9 @@ Bool_t StEmbeddingQA::fillRealData(const TString inputFileName)
       const Int_t categoryid = ic + StEmbeddingQAConst::mNEmbedding ;
 
       if( ieventAccept % 100 == 0 ){
+	TString catname = StEmbeddingQAUtilities::instance()->getCategoryName(categoryid);
         LOG_INFO << Form("%85s ####  accept/throw=%10d/%10d, category=%10s",
-            mMuDstMaker->GetFileName(), ieventAccept, ievent, StEmbeddingQAUtilities::instance()->getCategoryName(categoryid).Data())
+            mMuDstMaker->GetFileName(), ieventAccept, ievent, catname.Data())
           << endm;
       }
 
@@ -733,7 +735,7 @@ StEmbeddingQATrack* StEmbeddingQA::getEmbeddingQATrack(const StMiniMcEvent& mcev
 
     /// Remove contamination from MC tracks
     if ( track->isPrimary() != 1 ){
-      LOG_DEBUG << Form("StEmbeddingQA::getEmbeddingQATrack", "MC track with GeantID %3d is not a primary track", track->geantId()) << endm ;
+      LOG_DEBUG << Form("StEmbeddingQA::getEmbeddingQATrack: MC track with GeantID %3d is not a primary track", track->geantId()) << endm ;
       return 0;
     }
 
@@ -745,7 +747,7 @@ StEmbeddingQATrack* StEmbeddingQA::getEmbeddingQATrack(const StMiniMcEvent& mcev
 
     /// Make sure that the input geantid exists in StParticleTable
     if ( !utility->isGeantIdOk(track->geantId()) ){
-      LOG_DEBUG << Form("StEmbeddingQA::getEmbeddingQATrack", "No geantid = %3d exists in StParticleTable", track->geantId()) << endm ;
+      LOG_DEBUG << Form("StEmbeddingQA::getEmbeddingQATrack: No geantid = %3d exists in StParticleTable", track->geantId()) << endm ;
       return 0;
     }
 
@@ -757,7 +759,7 @@ StEmbeddingQATrack* StEmbeddingQA::getEmbeddingQATrack(const StMiniMcEvent& mcev
 
     /// Make sure that the input geantid exists in StParticleTable
     if ( !utility->isGeantIdOk(track->geantId()) ){
-      LOG_DEBUG << Form("StEmbeddingQA::getEmbeddingQATrack", "No geantid = %3d exists in StParticleTable", track->geantId()) << endm ;
+      LOG_DEBUG << Form("StEmbeddingQA::getEmbeddingQATrack: No geantid = %3d exists in StParticleTable", track->geantId()) << endm ;
       return 0;
     }
 
@@ -784,12 +786,14 @@ StEmbeddingQATrack* StEmbeddingQA::getEmbeddingQATrack(const StMiniMcEvent& mcev
 void StEmbeddingQA::fillRealTracks(const StMuTrack& track, const Int_t categoryid, const Int_t itrk)
 {
   StEmbeddingQAUtilities* utility = StEmbeddingQAUtilities::instance() ;
+  TString catname=StEmbeddingQAUtilities::instance()->getCategoryName(categoryid);
+
   /// Loop over all registered particles (real tracks)
   for(vector<Int_t>::iterator iter = mGeantId[categoryid].begin(); iter != mGeantId[categoryid].end(); iter++){
     const Int_t geantid = (*iter) ;
     Bool_t btofflag = kFALSE;
     if( (categoryid - StEmbeddingQAConst::mNEmbedding) == 0 && utility->getBTofPid() ) btofflag = kTRUE; //use btof nsigma for primary tracks
-    StEmbeddingQATrack miniTrack(StEmbeddingQAUtilities::instance()->getCategoryName(categoryid), track, geantid, btofflag);
+    StEmbeddingQATrack miniTrack(catname, track, geantid, btofflag);
  
     fillHistograms(miniTrack, categoryid);
   }
@@ -893,7 +897,7 @@ void StEmbeddingQA::fillHistograms(const StEmbeddingQATrack& track, const Int_t 
     mhDca[categoryid][idcollection]->Fill(pt, eta, track.getDcaGl());
   }
 
-  LOG_DEBUG << Form("     RC:(nfit, pt, eta, phi) = (%5d, %1.4f, %1.4f, %1.4f)  MC:(pt, eta) = (%1.4f, %1.4f)",
+  LOG_INFO << Form("     RC:(nfit, pt, eta, phi) = (%5d, %1.4f, %1.4f, %1.4f)  MC:(pt, eta) = (%1.4f, %1.4f)",
       track.getNHit(), track.getPtRc(), track.getEtaRc(), track.getPhi(), track.getPtMc(), track.getEtaMc()
       ) << endm;
 }
@@ -905,7 +909,8 @@ Bool_t StEmbeddingQA::pushBackGeantId(const Int_t categoryid, const Int_t geanti
   /// Add geantid if it's new. If we have already had input geantid in the array, do nothing.
   StEmbeddingQAUtilities* utility = StEmbeddingQAUtilities::instance() ;
 
-  const Bool_t isContaminated = utility->isContaminated(utility->getCategoryName(categoryid)) ;
+  TString catname = utility->getCategoryName(categoryid);
+  const Bool_t isContaminated = utility->isContaminated(catname);
 
   Bool_t isOk = kFALSE ;
   if ( mGeantId[categoryid].empty() ){
@@ -914,11 +919,11 @@ Bool_t StEmbeddingQA::pushBackGeantId(const Int_t categoryid, const Int_t geanti
     LOG_INFO << Form("StEmbeddingQA::pushBackGeantId()   mGeantId[%d] is empty", categoryid) << endm;
     if( isContaminated ){
       LOG_INFO << Form("StEmbeddingQA::pushBackGeantId()   Find a new geant id,  (geant, parent, parent-parent, process) = (%4d, %4d, %4d, %4d) (%10s)",
-          geantid, parentid, parentparentid, geantprocess, utility->getCategoryName(categoryid).Data()) << endm;
+          geantid, parentid, parentparentid, geantprocess, catname.Data()) << endm;
     }
     else{
       LOG_INFO << Form("StEmbeddingQA::pushBackGeantId()   Find a new geant id,  geantid = %5d (%10s)", 
-          geantid, utility->getCategoryName(categoryid).Data()) << endm;
+          geantid, catname.Data()) << endm;
     }
     LOG_INFO << "#----------------------------------------------------------------------------------------------------" << endm ;
     mGeantId[categoryid].push_back(geantid);
@@ -939,11 +944,11 @@ Bool_t StEmbeddingQA::pushBackGeantId(const Int_t categoryid, const Int_t geanti
       /// Find a new geant id, store id in mGeantId array
       if( isContaminated ){
         LOG_INFO << Form("StEmbeddingQA::pushBackGeantId()   Find a new geant id,  (geant, parent, parent-parent, process) = (%4d, %4d, %4d, %4d) (%10s)",
-            geantid, parentid, parentparentid, geantprocess, utility->getCategoryName(categoryid).Data()) << endm;
+            geantid, parentid, parentparentid, geantprocess, catname.Data()) << endm;
       }
       else{
         LOG_INFO << Form("StEmbeddingQA::pushBackGeantId()   Find a new geant id,  geantid = %5d (%10s)", 
-            geantid, utility->getCategoryName(categoryid).Data()) << endm;
+            geantid, catname.Data()) << endm;
       }
       mGeantId[categoryid].push_back(geantid);
 
@@ -952,7 +957,7 @@ Bool_t StEmbeddingQA::pushBackGeantId(const Int_t categoryid, const Int_t geanti
   }
 
   /// Return here if track != Contaminated pairs
-  if( !utility->isContaminated(utility->getCategoryName(categoryid)) ) return isOk ;
+  if( !utility->isContaminated(catname) ) return isOk ;
 
   /// Check the parent and parent-parent geantid
   ///   if they are new, add them into the map
@@ -1018,7 +1023,8 @@ void StEmbeddingQA::expandHistograms(const Int_t categoryid, const Int_t geantid
 
   /// Add parent geantid information if the particle is decay daughters
   const StEmbeddingQAUtilities* utility = StEmbeddingQAUtilities::instance() ;
-  const Char_t* categoryTitle(utility->getCategoryTitle(categoryid).Data());
+  TString cattitle= utility->getCategoryTitle(categoryid);
+  const Char_t* categoryTitle(cattitle.Data());
 
   /// Suffix for each histogram. Put parent-parentid and parentid if we have decay daughters
   const TString nameSuffix = (parentid>0) ? Form("_%d_%d_%d_%d", categoryid, parentparentid, parentid, geantid)
@@ -1045,7 +1051,7 @@ void StEmbeddingQA::expandHistograms(const Int_t categoryid, const Int_t geantid
   // NHit vs eta vs MC pt
   TString title(Form("N_{fit} distribution (|dcaGl|<3cm), %s", CategoryAndGeantId.Data()));
   if( isMc ) title = Form("N_{fit} distribution, %s", CategoryAndGeantId.Data());
-  TH3* hNhit = new TH3D(Form("hNHit%s", nameSuffix.Data()), title, 10, 0, 5, 10, -1.0, 1.0, 50, 0, 50) ;
+  TH3* hNhit = new TH3D(Form("hNHit%s", nameSuffix.Data()), title, 10, 0, 5, 10, -1.0, 1.0, 80, 0, 80) ;
   hNhit->SetXTitle("MC p_{T} (GeV/c)");
   hNhit->SetYTitle("#eta");
   hNhit->SetZTitle("N_{fit}");
@@ -1055,7 +1061,7 @@ void StEmbeddingQA::expandHistograms(const Int_t categoryid, const Int_t geantid
   // Ncommon hit vs Nfit
   title = Form("N_{common} hit vs N_{fit} (|dcaGl|<3cm), %s", CategoryAndGeantId.Data());
   if( isMc ) title = Form("N_{common} hit vs N_{fit}, %s", CategoryAndGeantId.Data());
-  TH3* hNCommonHitVsNHit = new TH3D(Form("hNCommonHitVsNHit%s", nameSuffix.Data()), title, 10, 0, 5, 50, 0, 50, 50, 0, 50) ;
+  TH3* hNCommonHitVsNHit = new TH3D(Form("hNCommonHitVsNHit%s", nameSuffix.Data()), title, 10, 0, 5, 80, 0, 80, 80, 0, 80) ;
   hNCommonHitVsNHit->SetXTitle("p_{T} (GeV/c)");
   hNCommonHitVsNHit->SetYTitle("N_{fit}");
   hNCommonHitVsNHit->SetZTitle("N_{common}");
