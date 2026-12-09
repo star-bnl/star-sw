@@ -24,13 +24,16 @@ COPY . ${STAR}
 SHELL ["/bin/bash", "-l", "-c"]
 
 ARG BUILD_STAR=yes
+ARG CLEAN_O=yes
 
 RUN <<EOF
 	set -e
 	if [ "$BUILD_STAR" = "yes" ]; then 
 		[[ $compiler = "gcc485" ]] && EXTRA_CXXFLAGS="" || EXTRA_CXXFLAGS=""
 		cons EXTRA_CXXFLAGS="$EXTRA_CXXFLAGS"
-		# find .$STAR_HOST_SYS -name *.o -exec rm '{}' \;
+		if [ "$CLEAN_O" = "yes" ]; then
+			find .$STAR_HOST_SYS -name *.o -exec rm '{}' \;
+		fi
 	fi
 EOF
 
