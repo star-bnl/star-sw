@@ -544,7 +544,14 @@ class ForwardTrackMaker {
         return gtr;
     } // fitTrack
 
-    GenfitTrackResult refitTrack( GenfitTrackResult gtrGlobal ) {
+    // dcaTarget: the vertex to compute the refit track's DCA against. It must be the
+    // same point the caller used for gtrGlobal's own pre-refit setDCA(), because the
+    // refit result is a FRESH GenfitTrackResult from fitTrack(), which does not set
+    // mTrackType at all (it defaults to kGlobal). Without this argument the refit
+    // silently used mEventVertex no matter what the caller was fitting to, and
+    // without the mTrackType line below it also silently used the kGlobal branch of
+    // GenfitTrackResult::setDCA(), i.e. the wrong extrapolation method.
+    GenfitTrackResult refitTrack( GenfitTrackResult gtrGlobal, TVector3 dcaTarget ) {
         LOG_DEBUG << "FwdTracker::refitTrack->" << endm;
         const bool doRefit = mConfig.get<bool>("TrackFitter:refit", false);
         if ( !doRefit ){
@@ -590,7 +597,10 @@ class ForwardTrackMaker {
         }
 
         auto gtrGlobalRefit = fitTrack( gtrGlobal.mSeed, &gtrGlobal.mMomentum );
-        gtrGlobalRefit.setDCA( mEventVertex );
+        // Carry the caller's track type onto the refit result BEFORE setDCA(), so
+        // setDCA picks the point-vs-line extrapolation for the track's real type.
+        gtrGlobalRefit.mTrackType = gtrGlobal.mTrackType;
+        gtrGlobalRefit.setDCA( dcaTarget );
 
         return gtrGlobalRefit;
     }
@@ -658,7 +668,7 @@ class ForwardTrackMaker {
             // Look for additional hits in the other tracking detector
             // and add the new hits to the track
 
-            GenfitTrackResult gtrGlobalRefit = refitTrack( gtrGlobal );
+            GenfitTrackResult gtrGlobalRefit = refitTrack( gtrGlobal, mEventVertex );
             gtrGlobalRefit.mIndex = index;
             gtrGlobalRefit.mTrackType = StFwdTrack::kGlobal;
             // End Step 2
@@ -755,7 +765,7 @@ class ForwardTrackMaker {
             
             LOG_INFO << "\tInitial fit complete, now refitting with additional points" << endm;
             // refit the track with additional points
-            GenfitTrackResult gtrPVRefit = refitTrack( gtrPV );
+            GenfitTrackResult gtrPVRefit = refitTrack( gtrPV, mEventVertex );
             gtrPVRefit.mIndex = index;
             gtrPVRefit.mTrackType = StFwdTrack::kPrimaryVertexConstrained;
             gtrPVRefit.mGlobalTrackIndex = gtr.mIndex;
@@ -861,7 +871,7 @@ class ForwardTrackMaker {
 
             LOG_INFO << "\tInitial Beamline fit completed, now refitting with additional hits" << endm;
             // refit the track with additional points
-            GenfitTrackResult gtrPVRefit = refitTrack( gtrPV );
+            GenfitTrackResult gtrPVRefit = refitTrack( gtrPV, mEventVertex );
             gtrPVRefit.mIndex = index;
             gtrPVRefit.mTrackType = StFwdTrack::kBeamlineConstrained;
             gtrPVRefit.mGlobalTrackIndex = gtr.mIndex;
@@ -971,14 +981,24 @@ class ForwardTrackMaker {
                     gtrPV.Clear();
                     continue;
                 }
-                gtrPV.setDCA( TVector3( vtx->getPos().X(), vtx->getPos().Y(), vtx->getPos().Z() ) );
+                // Two things used to go wrong on this path, and they stack.
+                // First, mTrackType was assigned AFTER setDCA(), so even the
+                // pre-refit DCA was computed down the kGlobal branch -- to a line
+                // rather than to the point this track was actually fitted through.
+                // Set the type first.
+                // Second, the found forward vertex has to be kept and handed to
+                // refitTrack(), which otherwise substituted mEventVertex and so
+                // moved the DCA target to a DIFFERENT vertex once the refit
+                // succeeded.
+                TVector3 fwdVtxPos( vtx->getPos().X(), vtx->getPos().Y(), vtx->getPos().Z() );
                 gtrPV.mTrackType = StFwdTrack::kForwardVertexConstrained;
+                gtrPV.setDCA( fwdVtxPos );
                 gtrPV.mGlobalTrackIndex = gtr->mIndex;
                 gtrPV.mVertexIndex = vtx->getId();
 
                 LOG_INFO << "\tInitial fit complete, now refitting with additional points" << endm;
                 // refit the track with additional points
-                GenfitTrackResult gtrPVRefit = refitTrack( gtrPV );
+                GenfitTrackResult gtrPVRefit = refitTrack( gtrPV, fwdVtxPos );
                 gtrPVRefit.mIndex = index;
                 gtrPVRefit.mTrackType = StFwdTrack::kForwardVertexConstrained;
                 gtrPVRefit.mGlobalTrackIndex = gtr->mIndex;
