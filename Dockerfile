@@ -7,7 +7,9 @@ ARG compiler=gcc485
 
 FROM ghcr.io/star-bnl/star-spack:0.4.0-${starenv}-${compiler}
 
+ARG starenv
 ARG compiler
+ARG CCACHE_NAMESPACE=star-sw-ccache
 
 ENV NODEBUG=yes
 ENV STAR=/star-sw
@@ -23,11 +25,20 @@ COPY . ${STAR}
 
 SHELL ["/bin/bash", "-l", "-c"]
 
-RUN <<EOF
+RUN --mount=type=cache,id=${CCACHE_NAMESPACE}-${starenv}-${compiler},target=/ccache,sharing=locked <<'EOF'
 	set -e
+	module load ccache-4.3
+	export CCACHE_DIR=/ccache
+	cat >/tmp/ccache.cons <<'CONS'
+my $compiler = 'env CCACHE_DIR=/ccache CCACHE_COMPILERCHECK=content CCACHE_SLOPPINESS=time_macros ccache';
+Override '\.o$', CC => "$compiler gcc", CXX => "$compiler g++";
+CONS
+	ccache --zero-stats
 	[[ $compiler = "gcc485" ]] && EXTRA_CXXFLAGS="-Werror" || EXTRA_CXXFLAGS=""
-	cons EXTRA_CXXFLAGS="$EXTRA_CXXFLAGS"
-	find .$STAR_HOST_SYS -name *.o -exec rm '{}' \;
+	cons -o /tmp/ccache.cons EXTRA_CXXFLAGS="$EXTRA_CXXFLAGS"
+	ccache --show-stats
+	rm /tmp/ccache.cons
+	find ".$STAR_HOST_SYS" -name '*.o' -delete
 EOF
 
 COPY --chmod=0755 <<-"EOF" /opt/entrypoint.sh
