@@ -23,7 +23,6 @@
 #include "StFwdTrackMaker/Common.h"
 
 #include "StFwdTrackMaker/include/Tracker/FwdHit.h"
-#include "StFwdTrackMaker/include/Tracker/TrackFitter.h"
 #include "StFwdTrackMaker/include/Tracker/STARField.h"
 #include "StFwdTrackMaker/include/Tracker/FwdGeomUtils.h"
 #include "StFstDbMaker/StFstDb.h"   // FST sensor planes come from the DB, not the geometry
@@ -504,9 +503,15 @@ class TrackFitter {
                         mCurrentSeedMomentum, 
                         mCurrentSeedCharge 
                     );
-        if ( mCurrentSeedMomentum.Perp() > 1000 ) {
-            LOG_WARN << "Seed momentum is too high, setting to (0,0,1)" << endm;
-            mCurrentSeedMomentum.SetXYZ(0, 0, 1);
+        // Hold the seed to the one seeding momentum scale (FitSeedMaker::kMaxSeedPt),
+        // which GenericFitSeeder already caps itself at -- so this is a backstop for a
+        // seeder that does not. Scale the vector instead of replacing it: the direction
+        // is measured (phi, and theta from the seed baseline) even when the magnitude is
+        // not, and the previous (0,0,1) discarded both, leaving a seed with pT exactly 0.
+        if ( mCurrentSeedMomentum.Perp() > FitSeedMaker::kMaxSeedPt ) {
+            LOG_WARN << "Seed pT " << mCurrentSeedMomentum.Perp() << " over the "
+                     << FitSeedMaker::kMaxSeedPt << " GeV/c seed limit, scaling to it" << endm;
+            mCurrentSeedMomentum *= FitSeedMaker::kMaxSeedPt / mCurrentSeedMomentum.Perp();
         }
 
         if ( externalSeedMom != nullptr ) {
