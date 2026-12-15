@@ -401,6 +401,16 @@ StarTGeoStacker::StarTGeoStacker( const Char_t *_name, const Char_t *title )
   // Ensure that we have a geometry manager
   if ( !gGeoManager ) {
     TGeoManager *manager = new TGeoManager("dyson","The STAR Geometry Manager"); assert(manager);
+#if ROOT_VERSION_CODE > ROOT_VERSION(6,19,02)
+    // ROOT version supports unit switching, forcing usage of kRootUnits.
+    if (TGeoManager::GetDefaultUnits() != TGeoManager::kRootUnits) {
+      LOG_INFO << "Resetting default TGeo units from G4 --> ROOT." << endm;
+      TGeoManager::LockDefaultUnits(false);
+      /// This ROOT version uses TGeant4 units by default, switching back to ROOT units...
+      TGeoManager::SetDefaultUnits(TGeoManager::kRootUnits);
+      TGeoManager::LockDefaultUnits(true);
+    }
+#endif    
   }
 
 
