@@ -7,6 +7,7 @@
 RHICfFilter::RHICfFilter( const char* name ) 
 : StarFilterMaker(name), 
   mRHICfRunType(RHICfRunType::NON),
+  mInterestPID(-999),
   mHitMultiplicity(1),
   mRHICfPoly(nullptr)
 {
@@ -24,6 +25,13 @@ void RHICfFilter::SetRHICfRunType(int type)
     {
       mRHICfRunType = type;
     }
+}
+
+void RHICfFilter::SetInterestedParticle(int pid)
+{
+  // Default (-999) is to select the all interested RHICf particles (gamma, n, k_long)
+  // This value always set to pdg encoding
+  mInterestPID = pid;
 }
 
 void RHICfFilter::SetHitMultiplicity(int hit)
@@ -148,13 +156,18 @@ bool RHICfFilter::IsInterestedParticle(int pid)
 {
   // only listed for final state particles
   int pdg = abs(pid);
-  switch(pdg)
-  {
-    case 2112: return true; // n
-    case 130 : return true; // K0_L
-    case 22  : return true; // gamma
+  if(mInterestPID == -999){
+    switch(pdg)
+    {
+      case 2112: return true; // n
+      case 130 : return true; // K0_L
+      case 22  : return true; // gamma
 
-    default  : return false; // other charged and uninterested particles
+      default  : return false; // other charged and uninterested particles
+    }
+  }
+  else{
+    if(pid == mInterestPID){return true;}
   }
   return false;
 }
