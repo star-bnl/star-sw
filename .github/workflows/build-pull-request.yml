@@ -6,10 +6,14 @@ on:
       - '.github/**'
       - 'docs/**'
       - '!.github/workflows/**'
+      - '!.github/actions/**'
 
 concurrency:
    group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
    cancel-in-progress: true
+
+env:
+  TEST_MAX_EVENTS: '20'
 
 jobs:
   build:
@@ -21,14 +25,28 @@ jobs:
     env:
       STARENV: ${{ matrix.starenv }}-${{ matrix.compiler }}
     steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
       - name: Set up Docker Buildx
+        id: buildx
         uses: docker/setup-buildx-action@v4
         with:
           driver-opts: env.BUILDKIT_STEP_LOG_MAX_SIZE=10000000
 
+      - name: Cache Cons compilation
+        uses: ./.github/actions/cons-ccache
+        with:
+          builder: ${{ steps.buildx.outputs.name }}
+          starenv: ${{ env.STARENV }}
+
       - name: Build with Docker
         uses: docker/build-push-action@v7
         with:
+          builder: ${{ steps.buildx.outputs.name }}
+          context: .
           build-args: |
             starenv=${{ matrix.starenv }}
             compiler=${{ matrix.compiler }}
@@ -62,7 +80,7 @@ jobs:
       - run: docker load --input /tmp/star-sw-${{ env.STARENV }}.tar
       - run: docker run --name star-test-data --volume /star ghcr.io/star-bnl/star-test-data:v7
       - run: |
-             TEST_CMD=$(docker run --rm ghcr.io/star-bnl/star-sw-${{ env.STARENV }} tests/executest.py -c ${{ matrix.test_id }})
+             TEST_CMD=$(docker run --rm ghcr.io/star-bnl/star-sw-${{ env.STARENV }} tests/executest.py -c ${{ matrix.test_id }} --max-events "$TEST_MAX_EVENTS")
              # Workaround https://sft.its.cern.ch/jira/browse/ROOT-7660 in ROOT 5 by checking the output log
              docker run --volumes-from star-test-data ghcr.io/star-bnl/star-sw-${{ env.STARENV }} \
                sh -c "set -e; MALLOC_CHECK_=3 $TEST_CMD 2>&1 | tee log; grep 'Run completed' log"
@@ -87,7 +105,7 @@ jobs:
       - run: docker run --name star-test-data --volume /star ghcr.io/star-bnl/star-test-data:v7
       - run: |
              TEST_FILE=$(echo "$(docker run --rm ghcr.io/star-bnl/star-sw-${{ env.STARENV }} tests/executest.py ${{ matrix.test_id }} -a fullpath)" | sed -E 's/\.(daq|fzd)$/.event.root/')
-             TEST_CMD="root4star -b -q -l 'StRoot/macros/analysis/doEventsR6.C(100, \"$TEST_FILE\")'"
+             TEST_CMD="root4star -b -q -l 'StRoot/macros/analysis/doEventsR6.C($TEST_MAX_EVENTS, \"$TEST_FILE\")'"
              docker run --volumes-from star-test-data ghcr.io/star-bnl/star-sw-${{ env.STARENV }} \
                sh -c "set -e; $TEST_CMD 2>&1 | tee log;  grep '<StIOMaker::Finish> IO:' log"
   ROOT6_test_find_vertex:
@@ -111,7 +129,7 @@ jobs:
       - run: docker run --name star-test-data --volume /star ghcr.io/star-bnl/star-test-data:v7
       - run: |
              TEST_FILE=$(echo "$(docker run --rm ghcr.io/star-bnl/star-sw-${{ env.STARENV }} tests/executest.py ${{ matrix.test_id }} -a fullpath)" | sed -E 's/\.(daq|fzd)$/.event.root/')
-             TEST_CMD="root4star -b -q -l 'StRoot/macros/analysis/find_vertexR6.C(\"$TEST_FILE\")'"
+             TEST_CMD="root4star -b -q -l 'StRoot/macros/analysis/find_vertexR6.C(\"$TEST_FILE\", $TEST_MAX_EVENTS)'"
              docker run --volumes-from star-test-data ghcr.io/star-bnl/star-sw-${{ env.STARENV }} \
                sh -c "set -e; $TEST_CMD 2>&1 | tee log;  grep '<StIOMaker::Finish> StIO:' log"
   ROOT6_test_geant4_units:

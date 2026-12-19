@@ -6,6 +6,7 @@
 #include "StEvent/StRnDHit.h"
 #include "StEvent/StFstHit.h"
 #include "StEvent/StFstHitCollection.h"
+#include "StEvent/StFstConsts.h"
 #include "StEvent/StRnDHitCollection.h"
 
 #include "tables/St_g2t_fts_hit_Table.h"
@@ -205,13 +206,14 @@ void StFstFastSimMaker::FillSilicon(StEvent *event) {
 		int wedge = (volume_id % 1000) / 10; // wedge id
 		int sensor = volume_id % 10;         // sensor id
 		
-		// used as an index for various arrays
-		size_t disk_index = disk - 1;
-
 		LOG_DEBUG << "disk = " << disk << ", wedge = " << wedge << ", sensor = " << sensor << endm;
 
-		// skip non-FST hits
-		if ( disk > 6 ) continue;
+		// Skip non-FST hits: g2t_fts_hit is shared with the deprecated FTSD
+		// collections, and the FST disks are 4, 5, 6 in the GEANT volume_id.
+		if ( disk < 4 || disk > 6 ) continue;
+
+		// used as an index for various arrays: disks 4,5,6 -> 3,4,5
+		size_t disk_index = disk - 1;
 
 
 		double energy = hit->de;
@@ -388,11 +390,113 @@ void StFstFastSimMaker::FillSilicon(StEvent *event) {
 
 			StFstHit *fHit = new StFstHit(hits[i]->position(), hits[i]->positionError(), 0, hits[i]->charge(), 0);
 			fHit->setIdTruth(hits[i]->idTruth());
-			float r = sqrt(hits[i]->position().x() * hits[i]->position().x() + hits[i]->position().y() * hits[i]->position().y());
-			float phi = atan2(hits[i]->position().y(), hits[i]->position().x());
-			fHit->setLocalPosition( r, phi, hits[i]->position().z() );
-			fHit->setDiskWedgeSensor(hits[i]->layer(), hits[i]->ladder(), hits[i]->wafer());
-			event->fstHitCollection()->addHit(fHit);
+
+			const double xh = hits[i]->position().x();
+			const double yh = hits[i]->position().y();
+			const double zh = hits[i]->position().z();
+			const double r   = sqrt(xh*xh + yh*yh);
+			const double phi = atan2(yh, xh);                 // (-pi, pi]
+			// the strip search below needs [0, 2pi) to compare against
+			// kFstphiStart/kFstphiStop, which are expressed that way
+			const double phiWrap = (phi < 0) ? phi + 2.0*M_PI : phi;
+			// the FST disks are layers 4, 5, 6 in simulation
+			const int iDisk = hits[i]->layer() - 4;           // 0-2
+
+			fHit->setLocalPosition( r, phi, zh );
+
+			// STEP 1 of proposal_StFstSimMaker.txt: give the hit its strip
+			// indices. Without them the StHit-style constructor above leaves
+			// mMeanRStrip = mMeanPhiStrip = -1, StFwdHitLoader evaluates
+			// kFstrStart[-1] (out of bounds), and every strip-native (planar)
+			// study on MC is meaningless.
+			//
+			// The indices are chosen so that the RECONSTRUCTION's own forward
+			// transform reproduces this hit's position. That is deliberate and
+			// it has a limit worth stating: MC then round-trips exactly, so
+			// this cannot TEST the transform (see step 2). What it does do is
+			// let the strip-native path run on MC at all, which today it
+			// cannot.
+			//
+			// A grid-derived index (phi_index % 128) would NOT do: this maker
+			// bins phi on a uniform grid that always increases with global
+			// phi, while the reconstruction advances strips by
+			// kFstzFilp[disk]*kFstzDirct[wedge], which alternates wedge to
+			// wedge. Half the wedges would come out mirrored inside
+			// themselves, by up to the full 30 deg at the wedge edge.
+			// radial strip: exact, because FstGlobal::RSegment[] IS
+				// kFstrStart[] plus the 28 cm endpoint
+				int rStripMC = -1;
+				for (int kR = 0; kR < mNumR; kR++)
+					if (r > FstGlobal::RSegment[kR] && r <= FstGlobal::RSegment[kR+1]) rStripMC = kR;
+
+				// reconstruction wedge index m (1-12) is the one whose
+				// kFstphiStart/kFstphiStop sector contains this hit -- NOT the
+				// GEANT wedge number and not the geometric sector index
+				int mIdx = -1;
+				for (int mm = 1; mm <= kFstNumWedgePerDisk && mIdx < 0; mm++){
+					double c1 = kFstphiStart[mm-1]*M_PI/6.0;
+					double c2 = kFstphiStop [mm-1]*M_PI/6.0;
+					double lo = (c1 < c2) ? c1 : c2;
+					double hi2 = (c1 < c2) ? c2 : c1;
+					double p2 = phiWrap;
+					if (hi2 > 2.0*M_PI - 1e-9 && p2 < lo) p2 += 2.0*M_PI;
+					if (p2 >= lo - 1e-9 && p2 < hi2 + 1e-9) mIdx = mm;
+				}
+
+				if (rStripMC >= 0 && mIdx > 0){
+					int dir  = kFstzDirct[mIdx-1];
+					int filp = kFstzFilp[iDisk];
+					double phiInner, phiOuter;
+					if (iDisk == 1){                             // disk 2 swaps
+						phiInner = kFstphiStop [mIdx-1]*M_PI/6.0 - 0.5*dir*kFstStripPitchPhi;
+						phiOuter = kFstphiStart[mIdx-1]*M_PI/6.0 + 0.5*dir*kFstStripPitchPhi;
+					} else {
+						phiInner = kFstphiStart[mIdx-1]*M_PI/6.0 + 0.5*dir*kFstStripPitchPhi;
+						phiOuter = kFstphiStop [mIdx-1]*M_PI/6.0 - 0.5*dir*kFstStripPitchPhi;
+					}
+
+					int sensorMC = 0, phiStripMC = 0;
+					if (rStripMC < kFstNumRStripsPerWedge/2){
+						// inner: phi = phiInner + filp*dir*k*pitch
+						double kk = (phiWrap - phiInner) / (filp*dir*kFstStripPitchPhi);
+						phiStripMC = (int) lround(kk);
+						sensorMC   = 0;
+					} else {
+						// outer: phi = phiOuter - filp*dir*k*pitch (-+) filp*dir*0.5*gap
+						// signs per StFstHitMaker.cxx:159,163 AFTER the gap-sign
+						// correction -- keep in sync with that file, or MC and
+						// data will disagree by one full kFstStripGapPhi.
+						// Calibrations/fst/fstMapping: sensor 1 <- phiStrip 0-63,
+						// sensor 2 <- 64-127.
+						double kA = (phiOuter + filp*dir*0.5*kFstStripGapPhi - phiWrap) / (filp*dir*kFstStripPitchPhi);
+						int    kR2 = (int) lround(kA);
+						if (kR2 < kFstNumPhiSegPerWedge/2){
+							sensorMC = 1; phiStripMC = kR2;
+						} else {
+							double kB = (phiOuter - filp*dir*0.5*kFstStripGapPhi - phiWrap) / (filp*dir*kFstStripPitchPhi);
+							sensorMC = 2; phiStripMC = (int) lround(kB);
+						}
+					}
+
+					if (phiStripMC >= 0 && phiStripMC < kFstNumPhiSegPerWedge){
+						fHit->setMeanRStrip(rStripMC);
+						fHit->setMeanPhiStrip(phiStripMC);
+						fHit->setDiskWedgeSensor(iDisk,
+						                         iDisk*kFstNumWedgePerDisk + mIdx,
+						                         sensorMC);
+					}
+				}
+
+			// AHHH the disk is ignored and the wedge is used as 0 - 36
+			// NOTE: disk/wedge/sensor are set in the strip block above, from
+			// the RECONSTRUCTION's wedge numbering. The GEANT wedge
+			// (hits[i]->ladder()) is a different numbering and must not be
+			// written here, or the label and the strip index disagree.
+			if (fHit->getMeanPhiStrip() < 0)
+				fHit->setDiskWedgeSensor(iDisk, iDisk * kFstNumWedgePerDisk + hits[i]->ladder(), hits[i]->wafer());
+			LOG_DEBUG << Form("Adding hit to StFstHitCollection: %d %d %d %f %f %f", fHit->getDisk(), fHit->getWedge(), fHit->getSensor(), hits[i]->position().x(), hits[i]->position().y(), hits[i]->position().z()) << endm;
+			bool added = event->fstHitCollection()->addHit(fHit);
+			LOG_DEBUG << "ST hit added? " << added << endm;
 		} else {
 		}
 	}

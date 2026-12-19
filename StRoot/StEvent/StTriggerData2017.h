@@ -256,10 +256,26 @@ protected:
     QTBlock2017*      mQT4[11];	//!
     QTBlock2017*      mFQ1[11];	//!
     QTBlock2017*      mFQ2[11];	//!
-    unsigned short mxq[11][16][32],epq[11][16][32],bbq[11][16][32],qt1[11][16][32],qt2[11][16][32],qt3[11][16][32],qt4[11][16][32],       
-   	fq1[11][16][32],fq2[11][16][32]; //!
-    unsigned char tmxq[11][16][32],tepq[11][16][32],tbbq[11][16][32],tqt1[11][16][32],tqt2[11][16][32],tqt3[11][16][32],tqt4[11][16][32],
-   	tfq1[11][16][32],tfq2[11][16][32]; //!
+
+    unsigned short mxq[11][16][32]; //!
+    unsigned short epq[11][16][32]; //!
+    unsigned short bbq[11][16][32]; //!
+    unsigned short qt1[11][16][32]; //!
+    unsigned short qt2[11][16][32]; //!
+    unsigned short qt3[11][16][32]; //!
+    unsigned short qt4[11][16][32]; //!
+   	unsigned short fq1[11][16][32]; //!
+    unsigned short fq2[11][16][32]; //!
+    
+    unsigned char tmxq[11][16][32]; //!
+    unsigned char tepq[11][16][32]; //!
+    unsigned char tbbq[11][16][32]; //!
+    unsigned char tqt1[11][16][32]; //!
+    unsigned char tqt2[11][16][32]; //!
+    unsigned char tqt3[11][16][32]; //!
+    unsigned char tqt4[11][16][32]; //!
+   	unsigned char tfq1[11][16][32]; //!
+    unsigned char tfq2[11][16][32]; //!
     
     
     void swapOfflen(TrgOfflen2017* offlen);
@@ -270,7 +286,7 @@ protected:
     void swapRawDetOfflen(TrgOfflen2017* offlen);
     void swapRawDet(DataBlock2017* data, int name, int hlength, int bs);
     
-    ClassDef(StTriggerData2017,1) 
+    ClassDef(StTriggerData2017,2) 
 };
 
 inline void StTriggerData2017::swapOfflen(TrgOfflen2017* offlen)

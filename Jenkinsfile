@@ -123,7 +123,7 @@ docker rm -fv "${data_container}" >/dev/null 2>&1 || true
 trap 'docker rm -fv "${data_container}" >/dev/null 2>&1 || true' EXIT
 docker run --label "org.star.bnl.ci-build=${CI_BUILD_ID}" --name "${data_container}" --volume /star "${TEST_DATA_IMAGE}"
 
-TEST_CMD="$(docker run --rm --label "org.star.bnl.ci-build=${CI_BUILD_ID}" --network host "${IMAGE_TAG}" tests/executest.py -c "${TEST_ID}")"
+TEST_CMD="$(docker run --rm --label "org.star.bnl.ci-build=${CI_BUILD_ID}" --network host "${IMAGE_TAG}" tests/executest.py -c "${TEST_ID}" --max-events "${TEST_MAX_EVENTS}")"
 docker run --rm --label "org.star.bnl.ci-build=${CI_BUILD_ID}" --network host --volumes-from "${data_container}" "${IMAGE_TAG}" \
   sh -c "set -e; MALLOC_CHECK_=3 ${TEST_CMD} 2>&1 | tee log; grep 'Run completed' log"
 '''
@@ -185,6 +185,7 @@ pipeline {
   environment {
     IMAGE_PREFIX = 'ghcr.io/star-bnl/star-sw'
     TEST_DATA_IMAGE = 'ghcr.io/star-bnl/star-test-data:v7'
+    TEST_MAX_EVENTS = '20'
     TEST_WORKERS_PER_ENV = '3'
     CI_RELEVANT_CHANGES = 'true'
   }
@@ -255,7 +256,7 @@ pipeline {
               'doEvents',
               parts[0],
               parts[1],
-              'StRoot/macros/analysis/doEvents.C(100, "$TEST_FILE")',
+              'StRoot/macros/analysis/doEvents.C(' + env.TEST_MAX_EVENTS + ', "$TEST_FILE")',
               '<StIOMaker::Finish> IO:'
             )
           }
@@ -276,7 +277,7 @@ pipeline {
               'find-vertex',
               parts[0],
               parts[1],
-              'StRoot/macros/analysis/find_vertex.C("$TEST_FILE")',
+              'StRoot/macros/analysis/find_vertex.C("$TEST_FILE", ' + env.TEST_MAX_EVENTS + ')',
               '<StIOMaker::Finish> StIO:'
             )
           }

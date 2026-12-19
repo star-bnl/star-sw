@@ -16,6 +16,7 @@ public:
   ~RHICfFilter();
 
   void SetRHICfRunType(int type); 
+  void SetInterestedParticle(int pid); // default == all of RHICf neutral particles
   void SetHitMultiplicity(int hit); // default == 1
 
   virtual Int_t Init();
@@ -29,6 +30,7 @@ private:
   double GetRHICfDetectorBoundary(int towerIdx, int xyIdx, int boundaryIdx);
 
   int mRHICfRunType;
+  int mInterestPID;
   int mHitMultiplicity;
 
   TH2Poly* mRHICfPoly; // only west

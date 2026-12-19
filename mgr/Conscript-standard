@@ -125,6 +125,7 @@ my (@src, @h_files, @idlM);
 my $CPPPATH = $env1->{CPPPATH};
 
 $CPPPATH .= helpers::vmcPath();
+
 # Initialize F90PATH with current directory for include files
 # Package-specific conditions below may override this
 if ($F90PATH) {
@@ -1510,14 +1511,19 @@ if ( $#src > -1 ) {
 }
 #_________________________________________________________________________________
 sub helpers::vmcPath {
-    # If VMC is supplied separtely from root 
-    my @paths = split ":", $ENV{ROOT_INCLUDE_PATH};
+    # If VMC is supplied separately from ROOT
+    return "" unless defined $ENV{ROOT_INCLUDE_PATH};
+    my @paths = split /:/, $ENV{ROOT_INCLUDE_PATH};
+    my %seen;
     my $result = "";
     foreach my $p (@paths) {
-	if ($p =~ /\/vmc-/ ) {
-	    print $p, "\n";
-	    $result .= $main::PATH_SEPARATOR . $p . "/vmc";
-	}
+        $p =~ s{/+$}{};
+        next unless $p =~ m{/vmc-};
+        my $vmc_dir = ($p =~ m{/vmc$}) ? $p : "$p/vmc";
+        next unless -d $vmc_dir;
+        next if $seen{$vmc_dir}++;
+        print "VMC include path: $vmc_dir\n" if $param::debug;
+        $result .= $main::PATH_SEPARATOR . $vmc_dir;
     }
     return $result;
 }

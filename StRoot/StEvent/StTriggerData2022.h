@@ -277,10 +277,20 @@ protected:
     QTBlock2022*      mEQ1[11];	//!
     QTBlock2022*      mEQ2[11];	//!
     QTBlock2022*      mEQ4[11];	//!
-    unsigned short mxq[11][16][32],eq3[11][16][32],bbq[11][16][32],
-      eq1[11][16][32],eq2[11][16][32],eq4[11][16][32]; //!
-    unsigned char tmxq[11][16][32],teq3[11][16][32],tbbq[11][16][32],
-      teq1[11][16][32],teq2[11][16][32],teq4[11][16][32]; //!    
+    
+    unsigned short mxq[11][16][32]; //!
+    unsigned short eq3[11][16][32]; //!
+    unsigned short bbq[11][16][32]; //!
+    unsigned short eq1[11][16][32]; //!
+    unsigned short eq2[11][16][32]; //!
+    unsigned short eq4[11][16][32]; //!
+    
+    unsigned char tmxq[11][16][32]; //!
+    unsigned char teq3[11][16][32]; //!
+    unsigned char tbbq[11][16][32]; //!
+    unsigned char teq1[11][16][32]; //!
+    unsigned char teq2[11][16][32]; //!
+    unsigned char teq4[11][16][32]; //!
     
     void swapOfflen(TrgOfflen2022* offlen);
     void swapDataBlk(TriggerDataBlk2022* TrgData);
@@ -290,7 +300,7 @@ protected:
     void swapRawDetOfflen(TrgOfflen2022* offlen);
     void swapRawDet(DataBlock2022* data, int name, int hlength, int bs);
     
-    ClassDef(StTriggerData2022,2) 
+    ClassDef(StTriggerData2022,3) 
 };
 
 inline void StTriggerData2022::swapOfflen(TrgOfflen2022* offlen)

@@ -66,7 +66,7 @@
     
 //#pragma pack(1)
 
-typedef struct {
+typedef struct EvtDescData2018 {
     char           name[3];                     /* Contains  EVD */
     char           TrgDataFmtVer;               /* Exception for use by DAQ (LS byte of FORMAT_VERSION) */
     int            length;                      /* Byte count of data that follows */
@@ -93,7 +93,7 @@ typedef struct {
 
       /* L1 DSM data structures */
 
-typedef struct {
+typedef struct L1_DSM_Data2018 {
   char               name[4];                 /* Contains  L1DS */
   int                length;                  /* Byte count of data that follows */
   unsigned short     TOF[8];                  /* TOF and MTD data */
@@ -108,7 +108,7 @@ typedef struct {
 
       /* Trigger Summary Data Structures */
 
-typedef struct {
+typedef struct TrgSumData2018 {
   char           name[4];                     /* Contains  TSUM */
   int            length;                      /* Byte count of data that follows */
   unsigned int   L1Sum[2];                    /* L1 Summary */
@@ -119,13 +119,13 @@ typedef struct {
   unsigned int   LocalClocks[32];	      /* localClock values from RCC2*/
 } TrgSumData2018;
 
-typedef struct {
+typedef struct DataBlock2018 {
   char name[4];
   int length;                                 /* Byte count of data that follows */
   unsigned int data[1];                       /* NB: this definition is generic but would vary depending on actual data */
 } DataBlock2018;
 
-typedef struct {
+typedef struct BBCBlock2018 {
   char name[4];                               /* Contains BBC */
   int length;                                 /* Byte count of data that follows */
   unsigned short BBClayer1[16];               /* This is the layer1 DSM that feeds the VTX DSM */
@@ -136,7 +136,7 @@ typedef struct {
   unsigned short EPDlayer0a[8];               /* EPD data from east & west QT ADC boards je-added run 18 */
 } BBCBlock2018;
 
-typedef struct {
+typedef struct MIXBlock2018 {
   char name[4];                               /* Contains MIX */
   int length;                                 /* Byte count of data that follows */
   unsigned short FPDEastNSLayer1[8];          /* FPD east north/south layer 1  */  
@@ -146,26 +146,26 @@ typedef struct {
 /*  unsigned short TPCpreMask[24]; */         /* EMC, MTD, & TOF TPC Grid Masks je-removed starting run 18 */
 } MIXBlock2018;
 
-typedef struct  {
+typedef struct QTBlock2018 {
   char name[4];
   int length;                                 /* Byte count of data that follows */
   int dataLoss;                               /* Byte count of data truncated due to buffer limitations */
   unsigned int data[1];                       /* NB: this definition is generic but would vary depending on actual data */
 } QTBlock2018;
 
-typedef struct {
+typedef struct BEastBlock2018 {
   char name[4];
   int length;
   unsigned char BEMCEast[240];                /* 15 DSMs covering the East half of BEMC */
 } BEastBlock2018; 
 
-typedef struct {
+typedef struct BWestBlock2018 {
   char name[4];
   int length;
   unsigned char BEMCWest[240];                /* 15 DSMs covering the West half of BEMC */
 } BWestBlock2018;
 
-typedef struct {
+typedef struct BELayerBlock2018 {
   char name[4];
   int length;
   unsigned short BEMClayer1[48];              /* 6 DSMs for BEMC at layer1 */
@@ -173,18 +173,18 @@ typedef struct {
   unsigned char  EEMC[144];                   /* 9 DSMs for EEMC at layer0 */
 } BELayerBlock2018;
 
-typedef struct {
+typedef struct FMSBlock2018 {
   char name[4];
   int length;
   unsigned char FMS[256];                     /* 16 DSMs for FMS */
 } FMSBlock2018;
 
-typedef struct {
+typedef struct TrgOfflen2018 {
   int offset;                                 /* Offset (in bytes) from the start of Trigger block to data */
   int length;                                 /* Length (in bytes) of data */
 } TrgOfflen2018; 
 
-typedef struct {
+typedef struct TriggerDataBlk2018 {
   int FormatVersion;                          /* Trigger Data Definition Version yymmddvv */
   int totalTriggerLength;                     /* Total length (bytes) of complete Trigger Block */
   int eventNumber;                            /* Event number in this run */

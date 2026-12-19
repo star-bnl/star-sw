@@ -833,7 +833,6 @@ float StFcsWaveformFitMaker::highest(TGraphAsymmErrors* g, float* res){
     //res[3]=0.0;          //no width from this method	       
     //res[4]=0.0;          //no chi2 from this		       
     //res[5]=0.0;          //no # of peaks
-
     return maxadc;         //this is the highest               
 }
 

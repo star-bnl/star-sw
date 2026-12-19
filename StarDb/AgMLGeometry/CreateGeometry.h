@@ -1,8 +1,12 @@
 #pragma cling add_include_path("$STAR/.$STAR_HOST_SYS/include")
 #pragma cling add_include_path(".$STAR_HOST_SYS/include")
 
-#if !defined(__CINT__) 
+#if !defined(__CINT__) || defined(__CLING__)
 #include <TGeoManager.h>
+#ifdef __CLING__
+// Parse the event header before StMaker to avoid re-entering the StChain dictionary.
+#include "StChain/StEvtHddr.h"
+#endif
 #include "StBFChain/StBFChain.h"
 #include "StarVMC/StarGeometry/StarGeo.h"
 #endif

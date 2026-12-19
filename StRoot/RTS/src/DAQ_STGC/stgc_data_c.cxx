@@ -512,8 +512,22 @@ int stgc_data_c::event_0001()
 		}
 
 		adc_cou-- ;
-		return 0 ;	// stop at the first occurence
-//		return 1 ;
+
+		// A bad CRC (0x80) is a SOFT error: it condemns THIS VMM packet and
+		// nothing else, so drop the packet and keep reading the block. A FEB or
+		// VMM id out of range (0x20, 0x40) is a HARD error -- the datum stream
+		// itself is no longer trustworthy -- so stop there, as before.
+		//
+		// Until 2026-12 every evt_err returned 0, and a 0 ends handle_vmm()'s
+		// while(stgc_d->event()) loop, which discarded the whole REST of that
+		// (sector,rdo) block. On Run 22 st_fwd, where 0.141% of packets have the
+		// CRC bit clear, that lost 7.2% of all sTGC hits.
+		//
+		// The vmm payload is zeroed just above and handle_vmm() skips an
+		// all-zero datum, so returning 1 drops exactly this one packet.
+		if(evt_err == 0x80) return 1 ;
+
+		return 0 ;	// hard error: stop at the first occurence
 	}
 	else {
 //		vmm.feb_vmm = ((feb_id-1)<<2)|(vmm_id-4) ;

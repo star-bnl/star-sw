@@ -249,7 +249,7 @@ void StFwdTrackMaker::LoadConfiguration() {
 int StFwdTrackMaker::Init() {
     if ( mGeoCache == "" ){
         /// Instantiate and cache the geometry
-        GetDataBase("VmcGeometry");
+        if (!gGeoManager) GetDataBase("VmcGeometry");
 
         mGeoCache = GetChainOpt()->GetFileOut();
         if ( mGeoCache=="" )

@@ -41,7 +41,7 @@
  *
  */
 
-typedef struct {
+typedef struct trgDataHeaders2000 {
   unsigned short TrgDataBytes;
   unsigned short TrgFiller;
   unsigned short TCUdataBytes;
@@ -67,14 +67,14 @@ typedef struct {
 
 /* Trigger Event Header */
 
-typedef struct {
+typedef struct TrgEvtHeader2000 {
   unsigned short TrgDataBytes;  /* total bytes in trigger data */
   unsigned short TrgFiller;
 } TrgEvtHeader2000;     /* 4 Bytes total */
 
 /* Event Descriptor Data Structures */
 
-typedef union {      /*  The contents of Info Fifo 1 */
+typedef union Info12000 {      /*  The contents of Info Fifo 1 */
   struct {
     unsigned short   TrgToken;     /* Trigger Token */
     unsigned short   TrgActionWd;  /* Trigger Word */  
@@ -83,7 +83,7 @@ typedef union {      /*  The contents of Info Fifo 1 */
 } Info12000;             /* 32 bits total */
 
 
-typedef union {      /* The contents of Info Fifo 2 */
+typedef union Info22000 {      /* The contents of Info Fifo 2 */
   struct {
     unsigned short   DSMInput;      /*   Last DSM  */
     unsigned short   DSMAddress;    /*   DSM address */
@@ -92,7 +92,7 @@ typedef union {      /* The contents of Info Fifo 2 */
 } Info22000;             /* 32 bits total */
 
 
-typedef union {      /* The contents of Info Fifo 3 */
+typedef union Info32000 {      /* The contents of Info Fifo 3 */
   struct {
     unsigned char    DetectorBusy;      /* detector Busy Bits */
     unsigned char    addBits;           /* filler Bits - bit 0=pileup; bit 1=priority; bit 7=1 is fake data */
@@ -103,7 +103,7 @@ typedef union {      /* The contents of Info Fifo 3 */
 
 /* Data structure passed from L1CTL to L1ANA */
 
-typedef struct {
+typedef struct EvtDescData2000 {
   unsigned short TCUdataBytes;
   char           TCUEvtDesc;
   unsigned char  TrgDataFmtVer;
@@ -120,7 +120,7 @@ typedef struct {
 
 /* L0 DSM data structures */
 
-typedef struct {
+typedef struct L0_DSM_Data2000 {
   unsigned short             CPA[32];        /* Contents of 4 CTB+MWC DSM Input Buffers (IB's) - coarse pixel array*/
   unsigned short             quadDSM[8];     /* Contents of 1 CTB+MWC DSM IB - outputs of previous 4 */
   unsigned short             lastDSM[8];     /* Contents of last DSM IB - results of all DSM trees */
@@ -131,7 +131,7 @@ typedef struct {
 
 /* summary data */
 
-typedef struct {
+typedef struct TrgSumData2000 {
   unsigned short TrgSumBytes;
   char           TrgSumHeader[2];
   unsigned int           L1Sum[2];        /* L1 Summary */
@@ -150,7 +150,7 @@ typedef struct {
 
 /* Data structure passed between L1ANA and L1DC */
 
-typedef struct {
+typedef struct L1dataType2000 {
   TrgEvtHeader2000   TrgHead; 
   EvtDescData2000    EvtDesc;       /* L1 Event Descriptor Data */  
   TrgSumData2000     TrgSum;        /* summary data */
@@ -158,7 +158,7 @@ typedef struct {
   
 /* Raw Trigger detector data structures */
 
-typedef struct {
+typedef struct RawTrgDet2000 {
   unsigned short RawDetBytes;
   char           RawDetHeader[2];
   unsigned short CTBdataBytes;

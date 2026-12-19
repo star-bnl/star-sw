@@ -268,10 +268,26 @@ protected:
     QTBlock2019*      mQT4[11];	//!
     QTBlock2019*      mEQ1[11];	//!
     QTBlock2019*      mEQ2[11];	//!
-    unsigned short mxq[11][16][32],eq3[11][16][32],bbq[11][16][32],qt1[11][16][32],qt2[11][16][32],qt3[11][16][32],qt4[11][16][32],
-    eq1[11][16][32],eq2[11][16][32]; //!
-    unsigned char tmxq[11][16][32],teq3[11][16][32],tbbq[11][16][32],tqt1[11][16][32],tqt2[11][16][32],tqt3[11][16][32],tqt4[11][16][32],
-    teq1[11][16][32],teq2[11][16][32]; //!
+    
+    unsigned short mxq[11][16][32]; //!
+    unsigned short eq3[11][16][32]; //!
+    unsigned short bbq[11][16][32]; //!
+    unsigned short qt1[11][16][32]; //!
+    unsigned short qt2[11][16][32]; //!
+    unsigned short qt3[11][16][32]; //!
+    unsigned short qt4[11][16][32]; //!
+    unsigned short eq1[11][16][32]; //!
+    unsigned short eq2[11][16][32]; //!
+    
+    unsigned char tmxq[11][16][32]; //!
+    unsigned char teq3[11][16][32]; //!
+    unsigned char tbbq[11][16][32]; //!
+    unsigned char tqt1[11][16][32]; //!
+    unsigned char tqt2[11][16][32]; //!
+    unsigned char tqt3[11][16][32]; //!
+    unsigned char tqt4[11][16][32]; //!
+    unsigned char teq1[11][16][32]; //!
+    unsigned char teq2[11][16][32]; //!
     
     
     void swapOfflen(TrgOfflen2019* offlen);
@@ -282,7 +298,7 @@ protected:
     void swapRawDetOfflen(TrgOfflen2019* offlen);
     void swapRawDet(DataBlock2019* data, int name, int hlength, int bs);
     
-    ClassDef(StTriggerData2019,1) 
+    ClassDef(StTriggerData2019,2) 
 };
 
 inline void StTriggerData2019::swapOfflen(TrgOfflen2019* offlen)
