@@ -6,6 +6,7 @@ on:
       - '.github/**'
       - 'docs/**'
       - '!.github/workflows/**'
+      - '!.github/actions/**'
 
 concurrency:
    group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -35,30 +36,11 @@ jobs:
         with:
           driver-opts: env.BUILDKIT_STEP_LOG_MAX_SIZE=10000000
 
-      - name: Cache compiled objects
-        id: ccache
-        uses: actions/cache@v4
-        with:
-          path: ${{ runner.temp }}/star-sw-ccache
-          key: star-sw-ccache-${{ runner.arch }}-${{ env.STARENV }}-${{ hashFiles('Dockerfile') }}-${{ github.sha }}
-          restore-keys: |
-            star-sw-ccache-${{ runner.arch }}-${{ env.STARENV }}-${{ hashFiles('Dockerfile') }}-
-
-      # BuildKit cache mounts need a separate export on GitHub-hosted runners.
-      - name: Transfer the compiler cache
-        uses: reproducible-containers/buildkit-cache-dance@5b81f4d29dc8397a7d341dba3aeecc7ec54d6361 # v3.3.0
+      - name: Cache Cons compilation
+        uses: ./.github/actions/cons-ccache
         with:
           builder: ${{ steps.buildx.outputs.name }}
-          scratch-dir: ${{ runner.temp }}/star-sw-ccache-scratch
-          cache-map: |
-            {
-              "${{ runner.temp }}/star-sw-ccache": {
-                "target": "/ccache",
-                "id": "star-sw-ccache-${{ env.STARENV }}",
-                "sharing": "locked"
-              }
-            }
-          skip-extraction: ${{ steps.ccache.outputs.cache-hit == 'true' }}
+          starenv: ${{ env.STARENV }}
 
       - name: Build with Docker
         uses: docker/build-push-action@v7
