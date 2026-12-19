@@ -14,6 +14,8 @@
 #include "GenFit/TrackPoint.h"
 #include "TVector3.h"
 
+#include "StarMagField/StarMagField.h"
+
 
 class FitSeedMaker {
     public:
@@ -220,6 +222,15 @@ class GenericFitSeeder : public FitSeedMaker {
             // without the guard every seed with no measurable curvature was declared
             // negative rather than simply unknown.
             q = curvatureKnown ? sgn<double>(qc) : 1;
+
+            // ...and the curvature is geometry alone: computeSignedCurvature() sees
+            // three (x,y) points and no field, while kNominalB is an unsigned
+            // constant used only for the pt magnitude. Bend direction therefore maps
+            // to charge under an ASSUMED field polarity, and a reversed-field run
+            // gets every measurable seed charge backwards. Only the measured case is
+            // flipped; the fallback above means "unknown", not "positive".
+            if ( curvatureKnown && StarMagField::Instance()
+                 && StarMagField::Instance()->GetFactor() < 0 ) q = -q;
         }
 };
 
