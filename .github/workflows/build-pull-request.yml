@@ -1,6 +1,12 @@
 name: Build Pull Request
 
 on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Branch in this repository to merge into main for testing
+        required: true
+        type: string
   pull_request:
     paths-ignore:
       - '.github/**'
@@ -9,7 +15,7 @@ on:
       - '!.github/actions/**'
 
 concurrency:
-   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+   group: ${{ github.workflow }}-${{ github.event.pull_request.number || format('manual-{0}', inputs.branch) }}
    cancel-in-progress: true
 
 env:
@@ -29,6 +35,23 @@ jobs:
         uses: actions/checkout@v4
         with:
           persist-credentials: false
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' && 'refs/heads/main' || '' }}
+          fetch-depth: ${{ github.event_name == 'workflow_dispatch' && '0' || '1' }}
+
+      - name: Merge selected branch into main
+        if: github.event_name == 'workflow_dispatch'
+        id: merge
+        env:
+          BRANCH: ${{ inputs.branch }}
+        run: |
+          git check-ref-format --branch "$BRANCH"
+          head=$(git show-ref --verify --hash "refs/remotes/origin/$BRANCH")
+          git -c user.name=CI -c user.email=ci@example.invalid merge --no-commit --no-ff "$head"
+          # HEAD remains the main baseline. Cache compiled objects by branch and merged tree.
+          base=$(git rev-parse HEAD)
+          id=$(printf '%s' "$BRANCH" | git hash-object --stdin)
+          tree=$(git write-tree)
+          printf 'base=%s\nid=manual-%s\ntree=%s\n' "$base" "$id" "$tree" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         id: buildx
@@ -41,13 +64,15 @@ jobs:
         with:
           builder: ${{ steps.buildx.outputs.name }}
           starenv: ${{ env.STARENV }}
-          namespace: star-sw-pr-${{ github.event.pull_request.number }}
+          namespace: star-sw-pr-${{ github.event.pull_request.number || steps.merge.outputs.id }}
+          cache-prefix: ${{ steps.merge.outputs.id }}
+          cache-revision: ${{ steps.merge.outputs.tree }}
 
       - name: Build with Docker
         env:
           BUILDX_BUILDER: ${{ steps.buildx.outputs.name }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          CONS_REVISION: ${{ github.base_ref == 'main' && github.event.pull_request.base.sha || '' }}
+          PR_NUMBER: ${{ github.event.pull_request.number || steps.merge.outputs.id }}
+          CONS_REVISION: ${{ github.base_ref == 'main' && github.event.pull_request.base.sha || steps.merge.outputs.base }}
         run: |
           bash ci/build-star.sh pr "${{ matrix.starenv }}" "${{ matrix.compiler }}" \
             --tag "ghcr.io/star-bnl/star-sw-$STARENV" \

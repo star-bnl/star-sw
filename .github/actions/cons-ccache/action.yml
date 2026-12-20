@@ -10,6 +10,12 @@ inputs:
   starenv:
     description: ROOT and compiler combination, such as root6-gcc485
     required: true
+  cache-prefix:
+    description: Separate manual builds from the default branch's cache
+    default: ''
+  cache-revision:
+    description: Source revision or merged tree being built
+    default: ''
 runs:
   using: composite
   steps:
@@ -18,9 +24,9 @@ runs:
       uses: actions/cache@v4
       with:
         path: ${{ runner.temp }}/star-sw-ccache
-        key: star-sw-ccache-${{ runner.arch }}-${{ inputs.starenv }}-${{ hashFiles('Dockerfile') }}-${{ github.sha }}
+        key: ${{ inputs.cache-prefix || 'star-sw-ccache' }}-${{ runner.arch }}-${{ inputs.starenv }}-${{ hashFiles('Dockerfile') }}-${{ inputs.cache-revision || github.sha }}
         restore-keys: |
-          star-sw-ccache-${{ runner.arch }}-${{ inputs.starenv }}-${{ hashFiles('Dockerfile') }}-
+          ${{ inputs.cache-prefix || 'star-sw-ccache' }}-${{ runner.arch }}-${{ inputs.starenv }}-${{ hashFiles('Dockerfile') }}-
 
     # BuildKit cache mounts need a separate export on GitHub-hosted runners.
     - name: Transfer the compiler cache
