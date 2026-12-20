@@ -16,6 +16,7 @@ jobs:
       packages: write
     concurrency:
       group: ${{ github.workflow }}-${{ github.ref }}-${{ matrix.starenv }}-${{ matrix.compiler }}
+      cancel-in-progress: ${{ github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     strategy:
       matrix:
