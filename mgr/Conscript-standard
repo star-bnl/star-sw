@@ -332,6 +332,8 @@ if ( $pkg !~ /^sim$/ && $pkg !~ /^gen$/ ) {
 			my @StarGeoCintTargets = ("$OBJ/StarVMC/StarGeometry/StarGeo_Cint.cxx");
 			if ($env->{ENV}->{ROOT_VERSION_MAJOR} < 6) {
 				push @StarGeoCintTargets, "$OBJ/StarVMC/StarGeometry/StarGeo_Cint.h";
+			} else {
+				push @StarGeoCintTargets, "$OBJ/StarVMC/StarGeometry/StarGeo_Cint_rdict.pcm";
 			}
 			Command $env [@StarGeoCintTargets],
 				("$OBJ/StarVMC/StarGeometry/StarGeo.h", "#StarVMC/Geometry/StarGeoLinkDef.h"),
@@ -1361,6 +1363,9 @@ if ( $#idlL > -1 ) {
 	my @CintTargets = ($idlCintC);
 	if ($env->{ENV}->{ROOT_VERSION_MAJOR} < 6) {
 		push @CintTargets, $idlCintH;
+	} else {
+		# ROOT loads this next to the library even on a dictionary cache hit.
+		push @CintTargets, "St_${stem}_TableCint_rdict.pcm";
 	}
 	Command $env3 [@CintTargets], @Deps,
 		qq (rootcint -f %> -c $ROOTCINT_CPPPATH -D__ROOT__ %1 %2);

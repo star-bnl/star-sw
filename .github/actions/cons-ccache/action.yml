@@ -4,6 +4,9 @@ inputs:
   builder:
     description: Buildx builder used for the STAR image
     required: true
+  namespace:
+    description: CCACHE_NAMESPACE passed to the Docker build by ci/build-star.sh
+    required: true
   starenv:
     description: ROOT and compiler combination, such as root6-gcc485
     required: true
@@ -29,7 +32,7 @@ runs:
           {
             "${{ runner.temp }}/star-sw-ccache": {
               "target": "/ccache",
-              "id": "star-sw-ccache-${{ inputs.starenv }}",
+              "id": "${{ inputs.namespace }}-${{ inputs.starenv }}",
               "sharing": "locked"
             }
           }

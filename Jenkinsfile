@@ -75,13 +75,17 @@ docker pull "${TEST_DATA_IMAGE}"
 def buildImage(String starBase, String compiler) {
   withEnv(["STAR_BASE=${starBase}", "COMPILER=${compiler}", "IMAGE_TAG=${imageTag(starBase, compiler)}"]) {
     bash '''
-docker buildx build \
-  --progress plain \
-  --build-arg "starenv=${STAR_BASE}" \
-  --build-arg "compiler=${COMPILER}" \
-  --tag "${IMAGE_TAG}" \
-  --load \
-  .
+mode=plain
+if [[ -n "${CHANGE_ID:-}" ]]; then
+  mode=pr
+  export PR_NUMBER="$CHANGE_ID"
+  unset CONS_REVISION
+  if [[ "${CHANGE_TARGET:-}" == main ]]; then
+    CONS_REVISION=$(git rev-parse --verify refs/remotes/origin/main)
+    export CONS_REVISION
+  fi
+fi
+bash ci/build-star.sh "$mode" "$STAR_BASE" "$COMPILER" --tag "$IMAGE_TAG" --load
 '''
   }
 }

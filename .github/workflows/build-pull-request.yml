@@ -41,17 +41,17 @@ jobs:
         with:
           builder: ${{ steps.buildx.outputs.name }}
           starenv: ${{ env.STARENV }}
+          namespace: star-sw-pr-${{ github.event.pull_request.number }}
 
       - name: Build with Docker
-        uses: docker/build-push-action@v7
-        with:
-          builder: ${{ steps.buildx.outputs.name }}
-          context: .
-          build-args: |
-            starenv=${{ matrix.starenv }}
-            compiler=${{ matrix.compiler }}
-          tags: ghcr.io/star-bnl/star-sw-${{ env.STARENV }}
-          outputs: type=docker,dest=/tmp/star-sw-${{ env.STARENV }}.tar
+        env:
+          BUILDX_BUILDER: ${{ steps.buildx.outputs.name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          CONS_REVISION: ${{ github.base_ref == 'main' && github.event.pull_request.base.sha || '' }}
+        run: |
+          bash ci/build-star.sh pr "${{ matrix.starenv }}" "${{ matrix.compiler }}" \
+            --tag "ghcr.io/star-bnl/star-sw-$STARENV" \
+            --output "type=docker,dest=/tmp/star-sw-$STARENV.tar"
 
       - name: Save built image for test jobs
         uses: actions/upload-artifact@v7

@@ -75,14 +75,14 @@ for tag in ${IMAGE_TAGS}; do
   tag_args+=(--tag "${IMAGE_PREFIX}:${tag}")
 done
 
-docker buildx build \
-  --builder default \
-  --progress plain \
-  --build-arg "starenv=${STAR_BASE}" \
-  --build-arg "compiler=${COMPILER}" \
-  "${tag_args[@]}" \
-  --push \
-  .
+mode=plain
+if [[ "${BRANCH_NAME:-}" == main && -z "${TAG_NAME:-}" ]]; then
+  mode=main
+  CONS_REVISION=$(git rev-parse HEAD)
+  export CONS_REVISION
+fi
+export BUILDX_BUILDER=default
+bash ci/build-star.sh "$mode" "$STAR_BASE" "$COMPILER" "${tag_args[@]}" --push
 ''')
     }
   }

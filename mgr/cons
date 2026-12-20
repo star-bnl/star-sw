@@ -1120,16 +1120,18 @@ sub SourcePath {
 # Search up the tree for the specified cache directory, starting with
 # the current directory. Returns undef if not found, 1 otherwise.
 # If the directory is found, then caching is enabled. The directory
-# must be readable and writable. If the argument "mixtargets" is provided,
-# then targets may be mixed in the cache (two targets may share the same
-# cache file--not recommended).
+# must be readable and, unless "readonly" is specified, writable.
+# With "mixtargets", two targets may share a cache file (not recommended).
 sub UseCache($@) {
     my($dir, @args) = @_;
     # NOTE: it's important to process arguments here regardless of whether
     # the cache is disabled temporarily, since the mixtargets option affects
     # the salt for derived signatures.
+    my $readonly = 0;
     for (@args) {
-	if ($_ eq "mixtargets") {
+	if ($_ eq "readonly") {
+	    $readonly = 1;
+	} elsif ($_ eq "mixtargets") {
 	    # When mixtargets is enabled, we salt the target signatures.
 	    # This is done purely to avoid a scenario whereby if
 	    # mixtargets is turned on or off after doing builds, and
@@ -1155,6 +1157,7 @@ sub UseCache($@) {
     }
     if (-d $dir) {
 	$param::cache = $dir;
+	$param::cache_readonly = $readonly;
 	return 1;
     }
     return undef;
@@ -2704,7 +2707,13 @@ sub execute {
 	}
     }
 
-    # success.
+    keep_version($tgt);
+    return 1;
+}
+
+# Keep the same relative version link for rebuilt and restored libraries.
+sub keep_version {
+    my($tgt) = @_;
     if ($tgt->keep && !$main::_WIN32) {
 # use ->keep to keep versioning
       my $vers = 0;
@@ -4367,14 +4376,24 @@ sub in {
     $sig = 'sig'->collect($sig, $file->path) unless $param::mixtargets;
     my($dir) = substr($sig, 0, 1);
     my($cp) = File::Spec->catfile($param::cache, $dir, $sig);
-    return -f $cp && futil::install($cp, $file);
+    return undef unless -f $cp;
+    # A read-only cache may disappear after the build (e.g. a Docker mount).
+    # Materialize the file without changing normal Install symlink semantics.
+    if ($param::cache_readonly) {
+        return undef if -l $cp;
+        return undef unless futil::mkdir($file->{dir});
+        unlink($file->path) if -l $file->path;
+        return undef unless futil::copy($cp, $file->path);
+        return action::command::keep_version($file);
+    }
+    return futil::install($cp, $file);
 }
 
 # Try to flush a file to the cache, if not already there.
 # If it doesn't make it out, due to an error, then that doesn't
 # really matter.
 sub out {
-    return unless $param::cache;
+    return if !$param::cache || $param::cache_readonly;
     my($file, $sig) = @_;
     # Add the path to the signature, to make it unique.
     $sig = 'sig'->collect($sig, $file->path) unless $param::mixtargets;
@@ -4405,7 +4424,9 @@ sub out {
 	return;
     }
 
-    return if eval { link($sp, $cp) };
+    # Keep() turns the target into a relative symlink. Hard-linking that
+    # symlink on Linux would leave a dangling link in the cache directory.
+    return if ! -l $sp && eval { link($sp, $cp) };
     return if ! -f $sp; # if nothing to cache.
     if (futil::copy($sp, "$cp.new")) {
 	rename("$cp.new", $cp);
@@ -7251,6 +7272,9 @@ The C<UseCache> method instructs Cons to maintain a cache of derived
 files, to be shared among separate build trees of the same project.
 
   UseCache("cache/<buildname>") || warn("cache directory not found");
+
+Use C<UseCache("cache/<buildname>", "readonly")> to copy cache hits into
+the build tree and leave the cache unchanged on misses.
 
 
 =head2 The C<SourcePath> method
