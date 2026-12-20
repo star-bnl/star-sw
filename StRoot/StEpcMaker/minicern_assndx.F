@@ -9,7 +9,7 @@
 * Mathlib gen
 *
 *
-#include "gen/pilot.h"
+#include "minicern_pilot.h"
       SUBROUTINE ASSNDX(MODE,A,N,M,IDA,K,SUM,IW,IDW)
       LOGICAL LSW
       CHARACTER NAME*(*)
