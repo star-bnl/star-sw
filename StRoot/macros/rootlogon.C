@@ -2,7 +2,7 @@
 
 #if ROOT_VERSION_CODE >= ROOT_VERSION(5,99,0)
   std::cout << "This is root6" << std::endl;
-#pragma cling load("libStarClassLibrary.so")
+  gSystem->Load("libStarClassLibrary");
 #pragma cling load("libGeom.so")
 #pragma cling load("libTable.so")
 #pragma cling load("libPhysics.so")
