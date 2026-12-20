@@ -18,12 +18,17 @@ or a stale snapshot falls back to the usual build with ccache. While a
 new main build runs, PRs can therefore miss the cache. Each Jenkins PR
 has a separate ccache namespace. Main builds never use the PR caches.
 
-The fingerprint allows edits to existing `.c`, `.cc`, `.cpp` and `.cxx`
-files. Cons decides which objects and libraries to rebuild. Other file
-changes, including headers, generators, added or removed files and build
-rules, invalidate the snapshot. This conservative rule covers dependencies
-such as macro-expanded includes that the cons scanner can miss. It also
-means a PR mixing a source edit with a documentation edit can miss the cache.
+Cons handles edits to existing C/C++ source and header files ending in
+`.c`, `.cc`, `.cpp`, `.cxx`, `.h`, `.hh`, `.hpp` or `.hxx`. The snapshot
+still requires matching file paths, modes, symlink targets and content
+for other files, including build scripts, ROOT link definitions and IDL.
+Any change under `mgr/` or `ci/` invalidates it.
+
+Cons can miss dependencies such as `#include HEADER`. If the fingerprint
+detects such an include, `#include_next` or `#import` in the scanned file
+types, it also checks the content of all candidate sources and headers.
+This guard covers common non-literal directives. It cannot validate every
+preprocessor construct or dependency of a code generator.
 
 Look for `Reusing cons baseline` and `Retrieved ... from cache` in build
 logs. A hit is copied into the build tree so installed libraries and ROOT
