@@ -12,7 +12,7 @@ cache="${IMAGE_PREFIX:-ghcr.io/star-bnl/star-sw}:cons-main-$variant"
 args=(--progress plain --provenance=false --build-arg "starenv=$starenv" --build-arg "compiler=$compiler")
 
 # Resolve moving tags once. Both export targets must use the same toolchain,
-# and the reader must check the very image it mounts.
+# and a main build must keep reading the same snapshot until both finish.
 pin() {
   local digest
   digest=$(docker buildx imagetools inspect "$1" | awk '$1 == "Digest:" {print $2}') || return 1
@@ -20,7 +20,7 @@ pin() {
   echo "$1@$digest"
 }
 
-if [[ $mode == main || ( $mode == pr && -n ${CONS_REVISION:-} ) ]]; then
+if [[ $mode == main || $mode == pr ]]; then
   spack=$(sed -n 's/^ARG STAR_SPACK=//p' Dockerfile)
   if base=$(pin "$spack-$variant"); then
     args+=(--build-arg "STAR_IMAGE=$base")
@@ -28,20 +28,20 @@ if [[ $mode == main || ( $mode == pr && -n ${CONS_REVISION:-} ) ]]; then
     echo "Cannot publish a baseline without a pinned toolchain" >&2
     exit 1
   fi
+  if snapshot=$(pin "$cache"); then
+    echo "Using Cons snapshot $snapshot"
+    args+=(--build-arg "CONS_IMAGE=$snapshot")
+  else
+    echo "No Cons snapshot available, starting with ccache only"
+  fi
 fi
 
 case "$mode" in
   main)
-    args+=(--build-arg CONS_SEED=1 --build-arg "CONS_REVISION=${CONS_REVISION:?}"
-           --build-arg CCACHE_NAMESPACE=star-sw-main)
+    args+=(--build-arg CONS_SEED=1 --build-arg CCACHE_NAMESPACE=star-sw-main)
     ;;
   pr)
     args+=(--build-arg "CCACHE_NAMESPACE=star-sw-pr-${PR_NUMBER:?}")
-    if [[ -n ${base:-} && -n ${CONS_REVISION:-} ]] && snapshot=$(pin "$cache"); then
-      args+=(--build-arg "CONS_IMAGE=$snapshot" --build-arg "CONS_REVISION=$CONS_REVISION")
-    else
-      echo "No matching main snapshot available, building with ccache only"
-    fi
     ;;
   plain) ;;
   *) echo "Expected main, pr or plain" >&2; exit 2 ;;

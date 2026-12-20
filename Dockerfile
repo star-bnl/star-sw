@@ -27,11 +27,8 @@ SHELL ["/bin/bash", "-l", "-c"]
 FROM base AS build
 ARG starenv
 ARG compiler
-ARG STAR_IMAGE
-ARG TARGETPLATFORM
 ARG CCACHE_NAMESPACE=star-sw-ccache
 ARG CONS_SEED=0
-ARG CONS_REVISION
 COPY . ${STAR}
 
 RUN --mount=type=bind,from=cons-input,target=/cons-input \
@@ -43,20 +40,16 @@ RUN --mount=type=bind,from=cons-input,target=/cons-input \
 my $compiler = 'env CCACHE_DIR=/ccache CCACHE_COMPILERCHECK=content CCACHE_SLOPPINESS=time_macros ccache';
 Override '\.o$', CC => "$compiler gcc", CXX => "$compiler g++";
 CONS
-	# Only main produces cache entries. Each PR gets a read-only snapshot.
-	if [[ -n "$CONS_REVISION" ]]; then
-		tree=$(python ci/cons-cache-key.py)
-		key="v1 $CONS_REVISION $STAR_IMAGE $TARGETPLATFORM $starenv $compiler $tree"
-		if [[ "$CONS_SEED" == 1 ]]; then
-			mkdir -p /cons-out/cache
-			echo "$key" > /cons-out/key
-			echo 'script::UseCache("/cons-out/cache") or die "no output cache";' >> /tmp/ccache.cons
-		elif [[ -d /cons-input/cache && -f /cons-input/key && "$(cat /cons-input/key)" == "$key" ]]; then
-			echo "Reusing cons baseline $CONS_REVISION"
-			echo 'script::UseCache("/cons-input/cache", "readonly") or die "no input cache";' >> /tmp/ccache.cons
+	# Cons checks each requested target. Only main creates a new snapshot.
+	if [[ "$CONS_SEED" == 1 ]]; then
+		mkdir -p /cons-out/cache
+		if [[ -d /cons-input/cache ]]; then
+			echo 'script::UseCache("/cons-out/cache", "from=/cons-input/cache") or die "no output cache";' >> /tmp/ccache.cons
 		else
-			echo "Incompatible cons baseline, building with ccache only"
+			echo 'script::UseCache("/cons-out/cache") or die "no output cache";' >> /tmp/ccache.cons
 		fi
+	elif [[ -d /cons-input/cache ]]; then
+		echo 'script::UseCache("/cons-input/cache", "readonly") or die "no input cache";' >> /tmp/ccache.cons
 	fi
 	ccache --zero-stats
 	[[ $compiler = "gcc485" ]] && EXTRA_CXXFLAGS="-Werror" || EXTRA_CXXFLAGS=""

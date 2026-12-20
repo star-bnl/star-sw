@@ -1128,10 +1128,13 @@ sub UseCache($@) {
     # the cache is disabled temporarily, since the mixtargets option affects
     # the salt for derived signatures.
     my $readonly = 0;
+    my $from;
     for (@args) {
 	if ($_ eq "readonly") {
 	    $readonly = 1;
-	} elsif ($_ eq "mixtargets") {
+	} elsif (/^from=(.+)$/) {
+            $from = $1;
+        } elsif ($_ eq "mixtargets") {
 	    # When mixtargets is enabled, we salt the target signatures.
 	    # This is done purely to avoid a scenario whereby if
 	    # mixtargets is turned on or off after doing builds, and
@@ -1147,6 +1150,7 @@ sub UseCache($@) {
 	    die qq($0: UseCache unrecognized option "$_"\n);
 	}
     }
+    die "$0: from and readonly are mutually exclusive\n" if defined($from) && $readonly;
     if ($param::cachedisable) {
 	warn("Note: caching disabled by -cd flag\n");
 	return 1;
@@ -1158,6 +1162,7 @@ sub UseCache($@) {
     if (-d $dir) {
 	$param::cache = $dir;
 	$param::cache_readonly = $readonly;
+        $param::cache_from = $from;
 	return 1;
     }
     return undef;
@@ -4371,20 +4376,26 @@ package cache;
 # Find a file in the cache. Return non-null if the file is in the cache.
 sub in {
     return undef unless $param::cache;
-    my($file, $sig) = @_;
+    my($file, $signature) = @_;
+    my $sig = $signature;
     # Add the path to the signature, to make it unique.
     $sig = 'sig'->collect($sig, $file->path) unless $param::mixtargets;
     my($dir) = substr($sig, 0, 1);
-    my($cp) = File::Spec->catfile($param::cache, $dir, $sig);
+    my $input = $param::cache_from || $param::cache;
+    my($cp) = File::Spec->catfile($input, $dir, $sig);
     return undef unless -f $cp;
     # A read-only cache may disappear after the build (e.g. a Docker mount).
     # Materialize the file without changing normal Install symlink semantics.
-    if ($param::cache_readonly) {
+    if ($param::cache_readonly || $param::cache_from) {
         return undef if -l $cp;
         return undef unless futil::mkdir($file->{dir});
         unlink($file->path) if -l $file->path;
         return undef unless futil::copy($cp, $file->path);
-        return action::command::keep_version($file);
+        action::command::keep_version($file) or return undef;
+        # Forward only requested hits. out() needs the original signature
+        # because it incorporates the target path itself.
+        cache::out($file, $signature) if $param::cache_from;
+        return 1;
     }
     return futil::install($cp, $file);
 }
@@ -7275,6 +7286,9 @@ files, to be shared among separate build trees of the same project.
 
 Use C<UseCache("cache/<buildname>", "readonly")> to copy cache hits into
 the build tree and leave the cache unchanged on misses.
+
+Use C<UseCache("new", "from=old")> to read from a previous cache and
+populate an empty output cache with both hits and newly built targets.
 
 
 =head2 The C<SourcePath> method

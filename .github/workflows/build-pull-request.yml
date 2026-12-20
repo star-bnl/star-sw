@@ -47,11 +47,10 @@ jobs:
           git check-ref-format --branch "$BRANCH"
           head=$(git show-ref --verify --hash "refs/remotes/origin/$BRANCH")
           git -c user.name=CI -c user.email=ci@example.invalid merge --no-commit --no-ff "$head"
-          # HEAD remains the main baseline. Cache compiled objects by branch and merged tree.
-          base=$(git rev-parse HEAD)
+          # Cache compiled objects by branch and merged tree.
           id=$(printf '%s' "$BRANCH" | git hash-object --stdin)
           tree=$(git write-tree)
-          printf 'base=%s\nid=manual-%s\ntree=%s\n' "$base" "$id" "$tree" >> "$GITHUB_OUTPUT"
+          printf 'id=manual-%s\ntree=%s\n' "$id" "$tree" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         id: buildx
@@ -72,7 +71,6 @@ jobs:
         env:
           BUILDX_BUILDER: ${{ steps.buildx.outputs.name }}
           PR_NUMBER: ${{ github.event.pull_request.number || steps.merge.outputs.id }}
-          CONS_REVISION: ${{ github.base_ref == 'main' && github.event.pull_request.base.sha || steps.merge.outputs.base }}
         run: |
           bash ci/build-star.sh pr "${{ matrix.starenv }}" "${{ matrix.compiler }}" \
             --tag "ghcr.io/star-bnl/star-sw-$STARENV" \

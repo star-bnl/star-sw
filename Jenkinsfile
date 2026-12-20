@@ -79,11 +79,6 @@ mode=plain
 if [[ -n "${CHANGE_ID:-}" ]]; then
   mode=pr
   export PR_NUMBER="$CHANGE_ID"
-  unset CONS_REVISION
-  if [[ "${CHANGE_TARGET:-}" == main ]]; then
-    CONS_REVISION=$(git rev-parse --verify refs/remotes/origin/main)
-    export CONS_REVISION
-  fi
 fi
 bash ci/build-star.sh "$mode" "$STAR_BASE" "$COMPILER" --tag "$IMAGE_TAG" --load
 '''
