@@ -1,3 +1,7 @@
 .git
 docker/*
 Jenkinsfile*
+# Local build state must not seed CI or defeat cons dependency checks.
+.sl*_gcc*/
+**/.consign
+**/__pycache__

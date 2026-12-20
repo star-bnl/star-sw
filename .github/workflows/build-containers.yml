@@ -11,6 +11,11 @@ on:
 jobs:
   build:
     if: github.repository_owner == 'star-bnl'
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}-${{ matrix.starenv }}-${{ matrix.compiler }}
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -18,6 +23,7 @@ jobs:
         compiler: [gcc485, gcc11]
     env:
       STARENV: ${{ matrix.starenv }}-${{ matrix.compiler }}
+      IMAGE_PREFIX: ghcr.io/${{ github.repository_owner }}/star-sw
     steps:
       - name: Get branch name
         id: branch-name
@@ -44,6 +50,7 @@ jobs:
         with:
           builder: ${{ steps.buildx.outputs.name }}
           starenv: ${{ env.STARENV }}
+          namespace: star-sw-main
 
       - name: Login to GitHub Container Registry
         uses: docker/login-action@v4
@@ -53,15 +60,13 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build a release container
-        uses: docker/build-push-action@v7
-        with:
-          builder: ${{ steps.buildx.outputs.name }}
-          context: .
-          build-args: |
-            starenv=${{ matrix.starenv }}
-            compiler=${{ matrix.compiler }}
-          load: true
-          tags: ghcr.io/${{ github.repository_owner }}/star-sw:${{ env.TAG }}
+        env:
+          BUILDX_BUILDER: ${{ steps.buildx.outputs.name }}
+          MODE: ${{ github.ref == 'refs/heads/main' && 'main' || 'plain' }}
+          CONS_REVISION: ${{ github.sha }}
+        run: |
+          bash ci/build-star.sh "$MODE" "${{ matrix.starenv }}" "${{ matrix.compiler }}" \
+            --tag "$IMAGE_PREFIX:$TAG" --load
 
       - name: Push container image
         run: |
