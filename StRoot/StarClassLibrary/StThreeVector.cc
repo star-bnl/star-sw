@@ -4,6 +4,7 @@
 #include "TClass.h"
 ClassImpT(StThreeVector,float);
 //________________________________________________________________________________
+/* Custom Streamer removed for ROOT 6 + splitting; v3 layout is unchanged.
 template <> void StThreeVector<float>::Streamer(TBuffer &R__b)
 {
 //	Stream an object of class StThreeVectorD.
@@ -31,4 +32,5 @@ template <> void StThreeVector<double>::Streamer(TBuffer &R__b)
    }
    else Class()->WriteBuffer(R__b,this);
 }
+*/
 #endif

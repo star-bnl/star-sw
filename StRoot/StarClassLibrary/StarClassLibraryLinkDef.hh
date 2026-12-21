@@ -71,8 +71,8 @@
 
 #pragma link C++ class BetheBloch;
 
-#pragma link C++ class StThreeVector<float>-;
-#pragma link C++ class StThreeVector<double>-;
+#pragma link C++ class StThreeVector<float>+;
+#pragma link C++ class StThreeVector<double>+;
 #pragma link C++ class StLorentzVector<float>+;
 #pragma link C++ class StLorentzVector<double>+;
 #pragma link C++ class StMatrix<float>-;
