@@ -67,6 +67,7 @@ Bfc_st BFC[] = { // standard chains
   {"AgMLlib",     "",  "","",            "","StarAgmlUtil,StarAgmlLib",             "AgML support", kFALSE},
   {"AgML"        ,""  ,"","AgMLlib,-Agi,-VmcGeo","","Geometry,StarGeometry"
    ,                                                            "Alias VmcGeometry to AgiLGeometry",kFALSE},
+  {"FwdGeo"      ,""  ,"","AgMLlib,-Agi,-VmcGeo","","Geometry,StarGeometry",           "AgML Alias",kFALSE},
 #else /* __AgMLonFly__ */
   {"AgML"        ,""  ,"","-Agi,-VmcGeo","",""                      //StarAgmlLib,Geometry,StarGeometry
    ,                                                            "Alias VmcGeometry to AgiLGeometry",kFALSE},
