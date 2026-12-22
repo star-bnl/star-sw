@@ -1082,7 +1082,11 @@ class ForwardTrackMaker {
             // create a dummy track result to keep the seeds
             for ( auto seed : trackSeeds ){
                 GenfitTrackResult gtr;
+                // Same field assumption the fitter would have used, even though no
+                // fit follows here -- these seeds are stored as if they were tracks.
                 GenericFitSeeder gfs;
+                gfs.setFieldPolarity( GenericFitSeeder::fieldPolarity(
+                                          mConfig.get<bool>("TrackFitter:zeroB", false) ) );
                 TVector3 pos = TVector3( 0, 0, 0);
                 TVector3 mom = TVector3( 0, 0, 0 ); // default momentum
                 int q = 0; // default charge

@@ -70,9 +70,32 @@ class ConstFitSeeder : public FitSeedMaker {
 };
 class GenericFitSeeder : public FitSeedMaker {
     bool isValid = false;
+    // +1 or -1, never 0: the sign the measured bend is multiplied by. Defaults to
+    // the real field map, which is what every seed assumed before the two call
+    // sites started declaring their own configuration.
+    int mFieldPolarity;
     public:
-        GenericFitSeeder() {}
+        GenericFitSeeder() : mFieldPolarity( fieldPolarity( false ) ) {}
         virtual ~GenericFitSeeder() {}
+
+        // ONE place that maps a field CONFIGURATION to the polarity the seed charge
+        // has to assume, so the seeder and the fitter cannot disagree. TrackFitter
+        // builds its field two ways (TrackFitter.h): zeroB is no field at all,
+        // which has no polarity, so the geometric bend is left alone; otherwise
+        // StarFieldAdaptor carries the real signed map and the run's own factor
+        // decides. StarMagField::setConstBz(true) is covered by the second case:
+        // it makes the map return a positive constant, and GetFactor() is then not
+        // the sign of anything the fitter sees -- the one case where this is still
+        // approximate, and it was approximate before too.
+        static int fieldPolarity( bool zeroB ) {
+            if ( zeroB ) return 1;
+            StarMagField *field = StarMagField::Instance();
+            return ( field && field->GetFactor() < 0 ) ? -1 : 1;
+        }
+
+        // Callers that know their field configuration say so; anyone who does not
+        // gets the real map's polarity, which is what the seeder assumed before.
+        void setFieldPolarity( int polarity ) { mFieldPolarity = ( polarity < 0 ) ? -1 : 1; }
         // Simple function to calculate the determinant of a 2x2 matrix
         inline double determinant(double a, double b, double c, double d) {
             return a * d - b * c;
@@ -221,16 +244,16 @@ class GenericFitSeeder : public FitSeedMaker {
             // Charge from the sign of the curvature. sgn(kNoCurvature) is -1, so
             // without the guard every seed with no measurable curvature was declared
             // negative rather than simply unknown.
-            q = curvatureKnown ? sgn<double>(qc) : 1;
-
+            //
             // ...and the curvature is geometry alone: computeSignedCurvature() sees
             // three (x,y) points and no field, while kNominalB is an unsigned
             // constant used only for the pt magnitude. Bend direction therefore maps
             // to charge under an ASSUMED field polarity, and a reversed-field run
-            // gets every measurable seed charge backwards. Only the measured case is
-            // flipped; the fallback above means "unknown", not "positive".
-            if ( curvatureKnown && StarMagField::Instance()
-                 && StarMagField::Instance()->GetFactor() < 0 ) q = -q;
+            // gets every measurable seed charge backwards. mFieldPolarity is that
+            // assumption, taken from the field the FITTER was configured with --
+            // see fieldPolarity() above. Only the measured case is signed; the
+            // fallback means "unknown", not "positive".
+            q = curvatureKnown ? mFieldPolarity * sgn<double>(qc) : 1;
         }
 };
 

@@ -224,10 +224,6 @@ class StFwdTrackMaker : public StMaker {
      * @param zeroB : if true, use Zero B field
     */
     void setZeroB( bool zeroB = true ) { mFwdConfig.set<bool>( "TrackFitter:zeroB", zeroB ); }
-    /** @brief Set B-field to constant (even outside of TPC)
-     * @param constB : if true, use const 0.5T B field
-    */
-    void setConstB( bool constB = true ) { mFwdConfig.set<bool>( "TrackFitter:constB", constB ); }
     /** @brief Force the use of McSeed for fit
      * @param mcSeed : if true, use mc momentum as the seed for the track fitter
     */

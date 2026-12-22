@@ -139,7 +139,6 @@ void sim(       char *inFile =  "sim.fzd",
                 // fwdTrack->setSeedFindingWithFstFttSimultaneous();
 
             fwdTrack->setTrackRefit( enableTrackRefit );
-            fwdTrack->setConstB( useConstBz );
             fwdTrack->setOutputFilename( TString::Format( "%s.output.root", inFile ).Data() );
             fwdTrack->SetVisualize( false );
             fwdTrack->SetDebug();

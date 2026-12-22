@@ -26,7 +26,6 @@ void fast(       char *inFile =  "sim.fzd",
 
     // Switches for common options
     bool SiIneff = false;
-    bool useConstBz = false;
     bool useFCS = true;
 
     // to use the geom cache (skip agml build which is faster)
@@ -82,7 +81,6 @@ void fast(       char *inFile =  "sim.fzd",
             fwdTrack->SetVisualize( false );
             fwdTrack->SetDebug();
             fwdTrack->setTrackRefit( enableTrackRefit );
-            fwdTrack->setConstB( useConstBz );
             
             if ( useZeroB ){
                 cout << "Setting B = 0" << endl;
