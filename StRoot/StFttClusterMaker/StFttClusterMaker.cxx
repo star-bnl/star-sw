@@ -479,10 +479,8 @@ std::vector<StFttCluster*> StFttClusterMaker::FindClusters( std::vector< StFttRa
         clu->setRow         ( maxAdcHit->row         ( ) );
         clu->setOrientation ( maxAdcHit->orientation ( ) );
 
-        // These two were the only max-ADC-hit fields never copied onto the cluster,
-        // so StFttCluster::maxStripLength() and maxStripCenter() kept their -999
-        // defaults for every cluster ever written. Both are documented in
-        // StEvent/StFttCluster.h as filled by THIS maker; until now they were not.
+        // StFttCluster carries six fields describing the max-ADC strip, and until
+        // now only these two were filled; the other four are set just below.
         //
         // maxStripLength is the LENGTH of the max-ADC strip, i.e. the extent of the
         // row band along the coordinate the strip does NOT measure. A point maker
@@ -503,6 +501,28 @@ std::vector<StFttCluster*> StFttClusterMaker::FindClusters( std::vector< StFttRa
         // version of x(), useful for diagnostics and alignment; it is NOT a position
         // along the strip, so it must not be used for the off-axis coordinate.
         clu->setMaxStripCenter( maxAdcHit->stripCenter( ) );
+
+        // The remaining four. StFttCluster.h documented each of them as "NEVER SET:
+        // always -999" and told readers not to use them, which was accurate: no
+        // setter call existed anywhere in StRoot, so every cluster ever written
+        // carried four -999 fields. Nothing read them either, so this changes no
+        // result -- it fills what the class already promises, from the max-ADC hit
+        // that is already in hand for the six lines above.
+        clu->setMaxADC          ( maxAdcHit->adc           ( ) );
+        clu->setMaxStripLeftEdge ( maxAdcHit->stripLeftEdge ( ) );
+        clu->setMaxStripRightEdge( maxAdcHit->stripRightEdge( ) );
+
+        // indexMaxStrip is the max-ADC strip's own number within its row, the same
+        // quantity as StFttRawHit::strip() -- not an index into this cluster's hit
+        // vector. That reading is what makes the field consistent with its five
+        // siblings, which all describe that one strip.
+        //
+        // strip() marks an unmapped strip with 255, while the three float fields
+        // above use -1 and the cluster's own unset value is -999. Since
+        // mIndexMaxStrip is a signed Int_t, 255 would be stored as a plausible
+        // strip number; -1 keeps it in the same "unmapped" convention as
+        // maxStripCenter() and maxStripLength() report.
+        clu->setIndexMaxStrip( maxAdcHit->strip( ) == 255 ? -1 : (Int_t)maxAdcHit->strip( ) );
 
         // Now find the cluster edges
         size_t left = anchor, right = anchor;

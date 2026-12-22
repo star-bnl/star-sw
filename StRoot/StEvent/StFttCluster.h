@@ -104,23 +104,29 @@ private:
     StPtrVecFttPoint mPoints;         // Fitted points using this cluster
     
     // The six below describe the strip carrying the largest ADC in this cluster.
-    // Only TWO of them are ever filled: StFttClusterMaker sets mMaxStripCenter and
-    // mMaxStripLength. The other four have no setter call anywhere in StRoot, so
-    // they keep -999 for every cluster ever written -- do not read them until
-    // something fills them.
+    // All six are filled by StFttClusterMaker, which copies them off that strip's
+    // StFttRawHit. Only two of them were, before Dec 2026; the other four had no
+    // setter call anywhere in StRoot and read -999 on every cluster written up to
+    // then, so a file older than that carries -999 in the four marked below and
+    // the sentinel is worth testing for when reading one.
     Float_t mMaxADC            = -999;// ADC [0-1023] of the strip with maximum ADC.
-                                      // NEVER SET: always -999
-    Int_t   mIndexMaxStrip     = -999;// index of the strip with maximum ADC.
-                                      // NEVER SET: always -999
+                                      // -999 in files written before Dec 2026
+    Int_t   mIndexMaxStrip     = -999;// the max-ADC strip's number within its row,
+                                      // i.e. StFttRawHit::strip(), NOT an index into
+                                      // this cluster's hits; -1 if unmapped (strip()
+                                      // reports that as 255).
+                                      // -999 in files written before Dec 2026
     Float_t mMaxStripCenter    = -999;// mm, quadrant-local: centre of the strip with
                                       // maximum ADC; -1 if its mapping failed
     Float_t mMaxStripLength    = -999;// mm: LENGTH of the strip with maximum ADC
                                       // (the comment here used to say "Strip center",
                                       // copied from the line above); -1 if unmapped
-    Float_t mMaxStripLeftEdge  = -999;// mm, quadrant-local: left edge of that strip.
-                                      // NEVER SET: always -999
-    Float_t mMaxStripRightEdge = -999;// mm, quadrant-local: right edge of that strip.
-                                      // NEVER SET: always -999
+    Float_t mMaxStripLeftEdge  = -999;// mm, quadrant-local: left edge of that strip;
+                                      // -1 if unmapped.
+                                      // -999 in files written before Dec 2026
+    Float_t mMaxStripRightEdge = -999;// mm, quadrant-local: right edge of that strip;
+                                      // -1 if unmapped.
+                                      // -999 in files written before Dec 2026
 
     UShort_t mIdTruth=0; // Truth ID
     UShort_t mQaTruth=0; // Truth Quality
