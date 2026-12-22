@@ -658,11 +658,22 @@ class TrackFitter {
      */
     // One GenFit plane per FST sensor, from StFstDb.
     //
-    // The sensor placement is StFstDb's: getHMatrixSensorOnGlobal(wedge, sensor)
-    // is the survey chain fstOnTpc -> hssOnFst -> wedgeOnHss -> sensorOnWedge,
-    // composed the way AGML composes the same nodes. It is also what
-    // StFstHitMaker puts the hit on, so plane and measurement come from one
-    // source and cannot drift apart.
+    // The sensor placement is StFstDb::sensorPlacement(), which is the matrix
+    // FstmGeoSM.xml builds for FTUS in FSTM -- Rz(wedgeAzimuth) * Rx(flip), at
+    // z = sensorZ() -- with the survey delta composed on top. It is built from
+    // the same tables StFstHitMaker puts the hit on, so plane and measurement
+    // come from one source and cannot drift apart.
+    //
+    // NOT getSurveyDeltaSensorOnGlobal(), which this used to call. That is the
+    // survey DELTA, not a placement: identity rotation and a few mm of
+    // translation, the same for every wedge of a half, carrying no azimuth, no
+    // disk z and no face offset. Taking its origin and columns as the plane put
+    // all 108 planes at (0.07, -0.30, 0.00) cm with u,v = global x and y.
+    // Measured against the simulation's own AGML local coordinates
+    // (script/checkFstTwoSource.C, PR #40 for the truth it needs),
+    // sensorPlacement reproduces the geometry to 0.25 um in z, with the only
+    // residual a single rigid 0.3503 cm translation that is exactly fstOnTpc --
+    // the one survey row the XML's <Misalign> chain omits and the database has.
     //
     // This used to ask FwdGeomUtils, which navigated to
     // /HALL_1/CAVE_1/FSTM_1/FSTD_<4+d>/FSTW_<w>/FTUS_<s>. That path does not
@@ -673,28 +684,43 @@ class TrackFitter {
     // dependence, and unlike the geometry it is per run.
     //
     // Index convention: the GenFit plane index IS StFstDb's flat sensor index,
-    // so there is no conversion to do here -- StFstDb::getHMatrixSensorOnGlobal
-    // takes it directly, and StFstDb::decodeSensorIndex is the one place that
-    // knows it unpacks to wedge 1-36 and sensor 0-2.
+    // so there is no conversion to do here -- sensorPlacementByIndex takes it
+    // directly, and StFstDb::decodeSensorIndex is the one place that knows it
+    // unpacks to wedge 1-36 and sensor 0-2.
+    //
+    // The plane origin lands ON THE BEAM AXIS, at (0,0,sensorZ) plus survey,
+    // because FTUS is a tube segment placed on that axis and its local origin is
+    // there rather than at the sensor centroid. That is correct for a DetPlane,
+    // whose origin only has to lie IN the plane; what distinguishes the sensors
+    // is u and v, the measurement basis, which is what a planar measurement
+    // needs.
     void createAllFstPlanes()
     {
         for (int globalSensorIndex = 0; globalSensorIndex < kFstNumSensors; globalSensorIndex++)
         {
-            const TGeoHMatrix *m = StFstDb::getHMatrixSensorOnGlobal( globalSensorIndex );
-            if ( m == nullptr ) {
-                LOG_ERROR << "No StFstDb matrix for FST sensor " << globalSensorIndex
-                          << " (wedge " << StFstDb::sensorIndexWedge( globalSensorIndex )
-                          << ", sensor " << StFstDb::sensorIndexSensor( globalSensorIndex )
-                          << ") -- is StFstDbMaker in the chain?" << endm;
+            const int wedge  = StFstDb::sensorIndexWedge( globalSensorIndex );
+            const int sensor = StFstDb::sensorIndexSensor( globalSensorIndex );
+
+            if ( wedge < 1 || sensor < 0 ) {
+                LOG_ERROR << "FST sensor index " << globalSensorIndex
+                          << " does not decode to a wedge and sensor" << endm;
                 mFstSensorPlanes.push_back(
                     genfit::SharedPlanePtr(
                         new genfit::DetPlane( TVector3(0, 0, 0), TVector3(1, 0, 0), TVector3(0, 1, 0) )));
                 continue;
             }
 
-            const TVector3 o = StFstDb::matrixOrigin( *m );
-            const TVector3 u = StFstDb::matrixLocalX( *m );
-            const TVector3 v = StFstDb::matrixLocalY( *m );
+            // No survey flag passed: StFstDb::applySurvey() is the one owner, and
+            // StFstHitMaker::SetApplySurvey() is what sets it. The plane and the
+            // hit therefore cannot disagree about whether the survey is on --
+            // which matters because that particular disagreement makes the fit
+            // self-consistent at the wrong geometry, so the residual goes flat
+            // instead of responding and alignment cannot converge through it.
+            const TGeoHMatrix m = StFstDb::sensorPlacementByIndex( globalSensorIndex );
+
+            const TVector3 o = StFstDb::matrixOrigin( m );
+            const TVector3 u = StFstDb::matrixLocalX( m );
+            const TVector3 v = StFstDb::matrixLocalY( m );
 
             if (kVerbose > 1) {
                 LOG_INFO << "Adding FST Sensor " << globalSensorIndex << " at " << o.X() << ", " << o.Y() << ", " << o.Z() << endm;

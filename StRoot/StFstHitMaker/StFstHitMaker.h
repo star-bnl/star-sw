@@ -36,7 +36,9 @@ public:
    ///     measured per-wedge phi correction. Turning this on without taking
    ///     that off double-corrects, and every sTGC pentOnStation iteration
    ///     fitted against FST hits would need a refit.
-   void SetApplySurvey(Bool_t v = kTRUE) { mApplySurvey = v; }
+   /// Also tells StFstDb, so the fit planes get the same answer -- see the
+   /// note on StFstDb::setApplySurvey().
+   void SetApplySurvey(Bool_t v = kTRUE);
    Bool_t GetApplySurvey() const         { return mApplySurvey; }
 
 protected:

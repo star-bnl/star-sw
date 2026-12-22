@@ -22,6 +22,15 @@
 ClassImp(StFstHitMaker);
 
 
+void StFstHitMaker::SetApplySurvey(Bool_t v)
+{
+   mApplySurvey = v;
+
+   // StFstDb is the one owner, so TrackFitter's fit planes answer the same way
+   // without having to reach into this maker.
+   StFstDb::setApplySurvey(v);
+}
+//_____________________________________________________________________________
 StFstHitMaker::StFstHitMaker( const char *name ) : StMaker(name), mSensorTransforms(0), mApplySurvey(kFALSE)
 {}
 

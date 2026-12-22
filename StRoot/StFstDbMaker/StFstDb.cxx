@@ -16,6 +16,7 @@
 
 THashList *StFstDb::mgRotList = 0;
 int      StFstDb::mgFstmConfig = StFstDb::kFstmAsInstalled;
+bool     StFstDb::mgApplySurvey = false;
 
 ClassImp(StFstDb)
 
@@ -210,6 +211,95 @@ double StFstDb::sensorZ(int disk, int wedge, int sensor)
    if (0.0 == z0) return 0.0;
 
    return z0 + sensorZOffset(disk, wedge, sensor);
+}
+//_____________________________________________________________________________
+void StFstDb::setApplySurvey(bool v)
+{
+   mgApplySurvey = v;
+}
+//_____________________________________________________________________________
+bool StFstDb::applySurvey()
+{
+   return mgApplySurvey;
+}
+//_____________________________________________________________________________
+double StFstDb::wedgeAzimuth(int wedge)
+{
+   if (wedge < 1 || wedge > kFstNumWedges) return 0.0;
+
+   // FstmGeoSM.xml / FstmGeoM.xml:  wedge_zrot = 75.0 - 30.0*iwedgem
+   // iwedgem runs 0-11 inside a disk, so the 12 wedges sit at 75, 45, 15, -15,
+   // ... -255 deg. Not reduced to [0,360): the XML's own reduction is commented
+   // out there, and a TGeoRotation does not care.
+   const int iwedgem = (wedge - 1) % kFstNumWedgePerDisk;
+
+   return 75.0 - 30.0 * iwedgem;
+}
+//_____________________________________________________________________________
+TGeoHMatrix StFstDb::sensorPlacement(int disk, int wedge, int sensor, bool applySurvey)
+{
+   TGeoHMatrix nominal;                 // identity until we know the indices are good
+   nominal.SetName(Form("sensorPlacement%02i%03i%02i", disk, wedge, sensor));
+
+   if (disk   < 1 || disk   > kFstNumDisk)             return nominal;
+   if (wedge  < 1 || wedge  > kFstNumWedges)           return nominal;
+   if (sensor < 0 || sensor >= kFstNumSensorsPerWedge) return nominal;
+
+   const int orientation = wedgeOrientation(disk, wedge);
+   if (0 == orientation) return nominal;
+
+   // R = Rz(azimuth) * Rx(flip), the order the two <Rotation> tags are written
+   // in, with Rx(180) = diag(1,-1,-1):
+   //     Rz(t)*diag(1,-1,-1) = [ c  s  0 ; s -c  0 ; 0  0 -1 ]
+   //     Rz(t)               = [ c -s  0 ; s  c  0 ; 0  0 +1 ]
+   // so one sign f = +-1 covers both. Written out rather than built with
+   // TGeoRotation::RotateX/RotateZ, whose composition order is easy to get
+   // backwards and impossible to see in the source.
+   const double th = wedgeAzimuth(wedge) * TMath::DegToRad();
+   const double c  = TMath::Cos(th);
+   const double si = TMath::Sin(th);
+   const double f  = (orientation < 0) ? -1.0 : +1.0;
+
+   double rot[9] = {   c, -si * f, 0.0,
+                      si,   c * f, 0.0,
+                     0.0,     0.0,   f };
+   double tr[3]  = { 0.0, 0.0, sensorZ(disk, wedge, sensor) };
+
+   nominal.SetRotation(rot);
+   nominal.SetTranslation(tr);
+
+   if (!applySurvey) return nominal;
+
+   // The survey delta, in the global frame, so it LEFT-multiplies. This is the
+   // matrix getSurveyDeltaSensorOnGlobal() already composes, from the same tables
+   // StFstHitMaker applies -- see the header for why that is the point, and for
+   // the fstOnTpc caveat.
+   const TGeoHMatrix *survey = getSurveyDeltaSensorOnGlobal(wedge, sensor);
+
+   if (!survey) {
+      LOG_WARN << "StFstDb::sensorPlacement: no survey matrix for wedge " << wedge
+               << " sensor " << sensor << "; returning the nominal placement" << endm;
+      return nominal;
+   }
+
+   TGeoHMatrix placed = (*survey) * nominal;
+   placed.SetName(nominal.GetName());
+
+   return placed;
+}
+//_____________________________________________________________________________
+TGeoHMatrix StFstDb::sensorPlacementByIndex(int index, bool applySurvey)
+{
+   int wedge = 0, sensor = 0;
+
+   if (!decodeSensorIndex(index, wedge, sensor)) {
+      TGeoHMatrix identity;
+      return identity;
+   }
+
+   const int disk = 1 + (wedge - 1) / kFstNumWedgePerDisk;
+
+   return sensorPlacement(disk, wedge, sensor, applySurvey);
 }
 //_____________________________________________________________________________
 double StFstDb::stripR(int rStrip)
@@ -459,11 +549,21 @@ int StFstDb::setGeoHMatrices(Survey_st **tables, const int *nRows)
 
 
 /**
- * Returns TGeoHMatrix with complete set of transformations from the sensor
- * local coordinate system to the global one. The wedge and sensor id-s are
- * expected to follow the human friendly numbering scheme.
+ * The survey DELTA for one sensor: the composed misalignment
+ * fstOnTpc * hssOnFst[half] * fstWedgeOnHss[wedge] * fstSensorOnWedge, in the
+ * global frame. It is NOT a placement -- it carries no wedge azimuth, no disk z
+ * and no mounting flip, and comes out as identity rotation plus a few mm, the
+ * same for every wedge of a half. sensorPlacement() is the placement, and this
+ * left-multiplies it.
+ *
+ * Called getHMatrixSensorOnGlobal() until 2026-10-30, a name inherited from
+ * StIstDb/StSstDbMaker, where the survey tables ARE full placements. The FST
+ * ones are deltas, and reading the old name literally is what put all 108 FST
+ * GenFit planes at (0.07, -0.30, 0.00) cm.
+ *
+ * The wedge and sensor id-s follow the human friendly numbering scheme.
  */
-const TGeoHMatrix *StFstDb::getHMatrixSensorOnGlobal(int wedge, int sensor)
+const TGeoHMatrix *StFstDb::getSurveyDeltaSensorOnGlobal(int wedge, int sensor)
 {
    if (wedge < 1 || wedge > kFstNumWedges || sensor < 0 || sensor >= kFstNumSensorsPerWedge)
       return 0;
@@ -516,11 +616,11 @@ int StFstDb::sensorIndexSensor(int index)
 }
 
 //_____________________________________________________________________________
-const TGeoHMatrix *StFstDb::getHMatrixSensorOnGlobal(int index)
+const TGeoHMatrix *StFstDb::getSurveyDeltaSensorOnGlobal(int index)
 {
    int wedge = 0, sensor = 0;
    if (!decodeSensorIndex(index, wedge, sensor)) return 0;
-   return getHMatrixSensorOnGlobal(wedge, sensor);
+   return getSurveyDeltaSensorOnGlobal(wedge, sensor);
 }
 
 //_____________________________________________________________________________
@@ -624,20 +724,26 @@ int StFstDb::halfId(int wedge)
 }
 
 
-bool StFstDb::sensorLocalToGlobal(int wedge, int sensor, const double l[3], double g[3])
+/**
+ * Apply the survey delta to a point that is ALREADY in global coordinates at
+ * its nominal position, and take it back again. NOT local -> global: see
+ * getSurveyDeltaSensorOnGlobal(). This is the step StFstHitMaker takes with the
+ * R%04i matrix when SetApplySurvey() is on.
+ */
+bool StFstDb::sensorNominalToSurveyed(int wedge, int sensor, const double nominal[3], double surveyed[3])
 {
-   const TGeoHMatrix *m = getHMatrixSensorOnGlobal(wedge, sensor);
+   const TGeoHMatrix *m = getSurveyDeltaSensorOnGlobal(wedge, sensor);
    if (!m) return false;
-   m->LocalToMaster(l, g);
+   m->LocalToMaster(nominal, surveyed);
    return true;
 }
 
 
-bool StFstDb::globalToSensorLocal(int wedge, int sensor, const double g[3], double l[3])
+bool StFstDb::surveyedToSensorNominal(int wedge, int sensor, const double surveyed[3], double nominal[3])
 {
-   const TGeoHMatrix *m = getHMatrixSensorOnGlobal(wedge, sensor);
+   const TGeoHMatrix *m = getSurveyDeltaSensorOnGlobal(wedge, sensor);
    if (!m) return false;
-   m->MasterToLocal(g, l);
+   m->MasterToLocal(surveyed, nominal);
    return true;
 }
 
