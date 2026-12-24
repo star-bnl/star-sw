@@ -105,7 +105,7 @@
 
 /* Event Descriptor Data Structures */
 
-typedef struct {
+typedef struct EvtDescData2008 {
 unsigned short TCUdataBytes;
 char           TCUEvtDesc;
 unsigned char  TrgDataFmtVer;
@@ -132,7 +132,7 @@ unsigned short dummy;                       /* dummy - filler */
 
 /* L0 DSM data structures */
 
-typedef struct {
+typedef struct L0_DSM_Data2008 {
 unsigned short     CPA[16];                 /* Contents of 2 CTB DSM Input Buffers (IB's) - coarse pixel array */
 unsigned short     MTD[8];                  /* TAC values for MTD's MRPCs and overlapping CTB trays */
 unsigned short     VPD[8];                  /* ADC & TAC values for VPD detectors*/
@@ -148,7 +148,7 @@ unsigned short     FPD[8];                  /* Contents of 1 FPD IB - we are ins
 
 /* Summary data */
 
-typedef struct {
+typedef struct TrgSumData2008 {
 unsigned short TrgSumBytes;
 unsigned short TrgSumHeader;
 unsigned int   L1Sum[2];          /* L1 Summary */
@@ -166,14 +166,14 @@ unsigned int   L2Result[64];      /* Result from L2 CPU. Increased by 128 bytes 
 
 /* Data structure passed between L1ANA and L2 */
 
-typedef struct {
+typedef struct L1dataType2008 {
 EvtDescData2008    EvtDesc;           /* L1 Event Descriptor Data */  
 TrgSumData2008     TrgSum;            /* Summary data */
 } L1dataType2008;     /* 648 bytes */
 
 /* Raw Trigger Detector data structures */
 
-typedef struct {
+typedef struct RawTrgDet2008 {
 unsigned short RawDetBytes;
 char           RawDetHeader[2];
 unsigned short CTBdataBytes;
@@ -228,12 +228,12 @@ RawTrgDet2008      rawTriggerDet[y8MAX_RAW_DATA_BLOCKS];    /* Raw Detector Data
 
 /*  Combined Trigger and EMC data block transferred from L2 to DAQ */
 
-typedef struct {
+typedef struct TrgOfflen2008 {
   int offset;                           /* Offset (in bytes) from the start of TrgTowerTrnfer to data */
   int length;                           /* Length (in bytes) of data */
 } TrgOfflen2008; 
 
-typedef struct {
+typedef struct TrgTowerTrnfer2008 {
   int byteCount_Version;                    /* Transfer count in MS 24 bits; Version in LS 8 bits */
   TrgOfflen2008 OffsetBlock[y8MAX_OFFSET];  /* Offset/length into transferData */
   int transferData[1];                      /* Place holder array for trigger, BTOW and ETOW */

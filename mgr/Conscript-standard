@@ -124,6 +124,8 @@ print "idlL = @idlL\n"   if $param::debug;
 my (@src, @h_files, @idlM);
 my $CPPPATH = $env1->{CPPPATH};
 
+$CPPPATH .= helpers::vmcPath();
+
 # Initialize F90PATH with current directory for include files
 # Package-specific conditions below may override this
 if ($F90PATH) {
@@ -326,8 +328,15 @@ if ( $pkg !~ /^sim$/ && $pkg !~ /^gen$/ ) {
             my($cpppath) = $env->_subst($env->{CPPPATH});
             my($cscanner) = find scan::cpp($env->{_cwd}, $cpppath);
             $env->{_IFLAGS} = "%(" . $cscanner->iflags($env) . "%)";
-            Command $env ["$OBJ/StarVMC/StarGeometry/StarGeo_Cint.cxx", "$OBJ/StarVMC/StarGeometry/StarGeo_Cint.h"],
-                         ("$OBJ/StarVMC/StarGeometry/StarGeo.h", "#StarVMC/Geometry/StarGeoLinkDef.h"), qq(rootcint -f %> -c %_IFLAGS %1 %2);
+			my @StarGeoCintTargets = ("$OBJ/StarVMC/StarGeometry/StarGeo_Cint.cxx");
+			if ($env->{ENV}->{ROOT_VERSION_MAJOR} < 6) {
+				push @StarGeoCintTargets, "$OBJ/StarVMC/StarGeometry/StarGeo_Cint.h";
+			} else {
+				push @StarGeoCintTargets, "$OBJ/StarVMC/StarGeometry/StarGeo_Cint_rdict.pcm";
+			}
+			Command $env [@StarGeoCintTargets],
+				("$OBJ/StarVMC/StarGeometry/StarGeo.h", "#StarVMC/Geometry/StarGeoLinkDef.h"),
+				qq(rootcint -f %> -c %_IFLAGS %1 %2);
             push(@srcL, "$OBJ/StarVMC/StarGeometry/StarGeo_Cint.cxx");
         }
 
@@ -1171,12 +1180,17 @@ if ( $pkg !~ /^sim$/ && $pkg !~ /^gen$/ ) {
     }
 
     if ( $#Defs > -1 && $pkg !~ m/Geometry/ ) {
-	my @CintFiles = ( $PKG . "_Cint.cxx", $PKG . "_Cint.h", "LinkDef.h" );
 
-        if ($env->{ENV}->{ROOT_VERSION_MAJOR} >= 6) {
-            push @CintFiles, $PKG."_Cint_rdict.pcm";
-            Install $env $LIB, File::Basename::basename($CintFiles[3]);
-        }
+	my @CintFiles = ($PKG . "_Cint.cxx");
+	if ($env->{ENV}->{ROOT_VERSION_MAJOR} < 6) {
+		push @CintFiles, $PKG . "_Cint.h";
+	}
+	push @CintFiles, "LinkDef.h";
+	if ($env->{ENV}->{ROOT_VERSION_MAJOR} >= 6) {
+		my $pcm = $PKG . "_Cint_rdict.pcm";
+		push @CintFiles, $pcm;
+		Install $env $LIB, File::Basename::basename($pcm);
+	}
 
 	@Defs = script::sortu(@Defs);
 	my @defs = ();
@@ -1343,13 +1357,25 @@ if ( $#idlL > -1 ) {
 	push @Deps, $idlh;
 	push @Deps, $idli;
 
-	Command $env3 [ ($idlCintC , $idlCintH) ], @Deps,
-	  qq (rootcint -f %> -c $ROOTCINT_CPPPATH -D__ROOT__ %1 %2);
+	my @CintTargets = ($idlCintC);
+	if ($env->{ENV}->{ROOT_VERSION_MAJOR} < 6) {
+		push @CintTargets, $idlCintH;
+	} else {
+		# ROOT loads this next to the library even on a dictionary cache hit.
+		push @CintTargets, "St_${stem}_TableCint_rdict.pcm";
+	}
+	Command $env3 [@CintTargets], @Deps,
+		qq (rootcint -f %> -c $ROOTCINT_CPPPATH -D__ROOT__ %1 %2);
 
 	push @Deps, $idlCintC;
-	push @Deps, $idlCintH;
+	push @Deps, $idlCintH
+		if ($env->{ENV}->{ROOT_VERSION_MAJOR} < 6);
 	push @Deps, $idlC;
-	my @src = ( $idlC, $idlCintH, $idlCintC );
+	my @src = ($idlC);
+	push @src, $idlCintH
+		if ($env->{ENV}->{ROOT_VERSION_MAJOR} < 6);
+	push @src, $idlCintC;
+
 	#               Install $env3 $objT, @src;
       }
       my $s;
@@ -1484,6 +1510,24 @@ if ( $#src > -1 ) {
       }
     }
   }
+}
+#_________________________________________________________________________________
+sub helpers::vmcPath {
+    # If VMC is supplied separately from ROOT
+    return "" unless defined $ENV{ROOT_INCLUDE_PATH};
+    my @paths = split /:/, $ENV{ROOT_INCLUDE_PATH};
+    my %seen;
+    my $result = "";
+    foreach my $p (@paths) {
+        $p =~ s{/+$}{};
+        next unless $p =~ m{/vmc-};
+        my $vmc_dir = ($p =~ m{/vmc$}) ? $p : "$p/vmc";
+        next unless -d $vmc_dir;
+        next if $seen{$vmc_dir}++;
+        print "VMC include path: $vmc_dir\n" if $param::debug;
+        $result .= $main::PATH_SEPARATOR . $vmc_dir;
+    }
+    return $result;
 }
 #_________________________________________________________________________________
 sub script::MakeMoc {

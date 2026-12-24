@@ -5,9 +5,12 @@ ARG starenv=root5
 # Pick one from [gcc485, gcc11]
 ARG compiler=gcc485
 
-FROM ghcr.io/star-bnl/star-spack:0.4.0-${starenv}-${compiler}
+ARG STAR_SPACK=ghcr.io/star-bnl/star-spack:0.4.1
+ARG STAR_IMAGE=${STAR_SPACK}-${starenv}-${compiler}
+ARG CONS_IMAGE=scratch
 
-ARG compiler
+FROM ${CONS_IMAGE} AS cons-input
+FROM ${STAR_IMAGE} AS base
 
 ENV NODEBUG=yes
 ENV STAR=/star-sw
@@ -19,17 +22,48 @@ ENV LD_LIBRARY_PATH=$STAR_LIB:$LD_LIBRARY_PATH
 ENV ROOT_INCLUDE_PATH=$STAR/.${STAR_HOST_SYS}/include
 
 WORKDIR ${STAR}
-COPY . ${STAR}
-
 SHELL ["/bin/bash", "-l", "-c"]
 
-RUN <<EOF
+FROM base AS build
+ARG starenv
+ARG compiler
+ARG CCACHE_NAMESPACE=star-sw-ccache
+ARG CONS_SEED=0
+COPY . ${STAR}
+
+RUN --mount=type=bind,from=cons-input,target=/cons-input \
+    --mount=type=cache,id=${CCACHE_NAMESPACE}-${starenv}-${compiler},target=/ccache,sharing=locked <<'EOF'
 	set -e
+	module load ccache-4.3
+	export CCACHE_DIR=/ccache
+	cat >/tmp/ccache.cons <<'CONS'
+my $compiler = 'env CCACHE_DIR=/ccache CCACHE_COMPILERCHECK=content CCACHE_SLOPPINESS=time_macros ccache';
+Override '\.o$', CC => "$compiler gcc", CXX => "$compiler g++";
+CONS
+	# Cons checks each requested target. Only main creates a new snapshot.
+	if [[ "$CONS_SEED" == 1 ]]; then
+		mkdir -p /cons-out/cache
+		if [[ -d /cons-input/cache ]]; then
+			echo 'script::UseCache("/cons-out/cache", "from=/cons-input/cache") or die "no output cache";' >> /tmp/ccache.cons
+		else
+			echo 'script::UseCache("/cons-out/cache") or die "no output cache";' >> /tmp/ccache.cons
+		fi
+	elif [[ -d /cons-input/cache ]]; then
+		echo 'script::UseCache("/cons-input/cache", "readonly") or die "no input cache";' >> /tmp/ccache.cons
+	fi
+	ccache --zero-stats
 	[[ $compiler = "gcc485" ]] && EXTRA_CXXFLAGS="-Werror" || EXTRA_CXXFLAGS=""
-	cons EXTRA_CXXFLAGS="$EXTRA_CXXFLAGS"
-	find .$STAR_HOST_SYS -name *.o -exec rm '{}' \;
+	cons -o /tmp/ccache.cons EXTRA_CXXFLAGS="$EXTRA_CXXFLAGS"
+	ccache --show-stats
+	rm /tmp/ccache.cons
+	find ".$STAR_HOST_SYS" -name '*.o' -delete
 EOF
 
+FROM scratch AS cons-cache
+COPY --from=build /cons-out/ /
+
+FROM base AS runtime
+COPY --from=build /star-sw/ /star-sw/
 COPY --chmod=0755 <<-"EOF" /opt/entrypoint.sh
 	#!/bin/bash -l
 	set -e

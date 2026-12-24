@@ -4,6 +4,12 @@
 #include "TSystem.h"
 #include "TString.h"
 
+#include "RVersion.h"
+#if ROOT_VERSION_CODE >= ROOT_VERSION(6,0,0)
+#include "TEnum.h"
+#include "TEnumConstant.h"
+#endif
+
 #include "St_base/StMessMgr.h"
 
 int   ids[100]={0};
@@ -40,6 +46,11 @@ void detectorId(int *ids=0, char** cds=0)
  // will be terminated once the enumeration block is ended (the "}") is
  // found.
  //
+
+#if ROOT_VERSION_CODE >= ROOT_VERSION(6,0,0)
+ TEnum *detEnum = TEnum::GetEnum("StDetectorId");
+#endif
+
  while (true) {          
    fgets(buf,200,fp);
    int eof = feof(fp);
@@ -61,7 +72,20 @@ void detectorId(int *ids=0, char** cds=0)
    if (myE<0) myE = tb.Index("}");
    if (myE<0)                           break;
    TString com(tb.Data()+myK,myEq-myK);
+   com.ReplaceAll("\t", " ");
+   com = TString(com.Strip(TString::kBoth));
+#if ROOT_VERSION_CODE >= ROOT_VERSION(6,0,0)
+   int id = kUnknownId;
+    if (detEnum) {
+      if (const TEnumConstant* c = detEnum->GetConstant(com.Data())) {
+        id = static_cast<StDetectorId>(c->GetValue());
+      }
+    } else {
+      LOG_WARN << "StDetectorId constant not found in TEnum: '" << com << "'" << endm;
+    }
+#else
    int id = gROOT->ProcessLineFast(com);
+#endif
    ids[0]++; // counts total number of entries
    ids[ids[0]] = id;
    cds[ids[0]] = new char[com.Length()+1];

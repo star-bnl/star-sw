@@ -1,5 +1,8 @@
-# This is the canonical ownership list. Keep it in GitHub CODEOWNERS syntax.
-# After editing it or .gitea/codeowners.map, run: python3 mgr/sync_codeowners.py
+# GitHub-era ownership list. NO LONGER CANONICAL and no longer the source of
+# .gitea/CODEOWNERS: that file is now maintained by hand, its handles having
+# been corrected to real Gitea logins, and the generator that linked the two
+# has been removed. Review assignment on Gitea comes from .gitea/CODEOWNERS,
+# so changes belong there; this file is kept for the GitHub history only.
 
 *                                                  @plexoos           @nigmatkulov
 .github/                                           @plexoos           @veprbl

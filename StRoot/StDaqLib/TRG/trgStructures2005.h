@@ -99,7 +99,7 @@
 /* Event Descriptor Data Structures */
 
 
-typedef struct {
+typedef struct EvtDescData2005 {
   unsigned short TCUdataBytes;
   char           TCUEvtDesc;
   unsigned char  TrgDataFmtVer;
@@ -126,7 +126,7 @@ typedef struct {
 
 /* L0 DSM data structures */
 
-typedef struct {
+typedef struct L0_DSM_Data2005 {
   unsigned short     CPA[32];                 /* Contents of 4 CTB+MWC DSM Input Buffers (IB's) - coarse pixel array*/
   unsigned short     quadDSM[8];              /* Contents of 1 CTB+MWC DSM IB - outputs of previous 4 */
   unsigned short     lastDSM[8];              /* Contents of last DSM IB - results of all DSM trees */
@@ -140,7 +140,7 @@ typedef struct {
 
 /* Summary data */
 
-typedef struct {
+typedef struct TrgSumData2005 {
   unsigned short TrgSumBytes;
   unsigned short TrgSumHeader;
   unsigned int   L1Sum[2];          /* L1 Summary */
@@ -158,14 +158,14 @@ typedef struct {
 
 /* Data structure passed between L1ANA and L2 */
 
-typedef struct {
+typedef struct L1dataType2005 {
   EvtDescData2005    EvtDesc;           /* L1 Event Descriptor Data */  
   TrgSumData2005     TrgSum;            /* Summary data */
 } L1dataType2005;                       /* 520 bytes */
   
 /* Raw Trigger Detector data structures */
 
-typedef struct {
+typedef struct RawTrgDet2005 {
   unsigned short RawDetBytes;
   char           RawDetHeader[2];
   unsigned short CTBdataBytes;

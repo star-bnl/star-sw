@@ -1,0 +1,195 @@
+StFstDbMaker/macro -- FST geometry (survey/alignment) tables
+============================================================
+
+  fst/*.C                 the Geometry/fst survey tables, one file per
+                          (table, beginTime) pair, in St_db_Maker's
+                          <table>.<yyyymmdd>.<hhmmss>.C naming
+  fstGeometry_db.C        reads those files and pushes them to the offline MySQL DB
+
+These four tables are chained by StFstDb::loadGeometry() to place every FST sensor:
+
+      fstOnTpc            FST global position inside the TPC frame   (1 row)
+      hssOnFst            each of the 2 half-support structures      (2 rows)
+      fstWedgeOnHss       each wedge on its HSS                      (36 rows)
+      fstSensorOnWedge    each sensor on its wedge                   (108 rows)
+
+The dates and times follow Gene's rule : https://www.star.bnl.gov/protected/spin/akio/fcs/database_timestamp.txt
+
+      2021-10-10 00:00:00   Run 22 ideal     identity -- misalignment off
+      2021-10-15 00:00:00   Run 22 survey    the survey, all of it in hssOnFst
+      2021-10-15 00:00:01   Run 22 survey    the same survey, re-decomposed <-Current default for Run22
+      2021-10-16 00:00:0x   Run 22 alignment (alignment-program lane, see below)
+      ...
+      2023-04-10 00:00:00   Run 23 ideal    symlink to 2021-10-10
+      2023-04-15 00:00:00   Run 23 survey   symlink to 2021-10-15 00:00:01
+      2023-04-16 00:00:0x   Run 23 alignment (alignment-program lane, see below)
+      ...
+      2023-12-10 00:00:00   Run 24 ideal    symlink to 2021-10-10
+      2023-12-15 00:00:00   Run 24 survey   symlink to 2021-10-15 00:00:01
+      2023-12-16 00:00:0x   Run 24 alignment (alignment-program lane, see below)
+      ...
+      2024-12-10 00:00:00   Run 25 ideal    symlink to 2021-10-10
+      2024-12-15 00:00:00   Run 25 survey   symlink to 2021-10-15 00:00:01
+      2024-12-16 00:00:0x   Run 25 alignment (alignment-program lane, see below)
+
+WHICH DAY TO USE. There are two lanes, one day apart:
+
+      <year>-<mm>-15 00:00:0x   the baseline kept in this directory -- here,
+                                the survey
+      <year>-<mm>-16 00:00:0x   the alignment program's, free to add without
+                                touching the above
+
+and the seconds field is the iteration number, so a first Run 22 alignment goes
+in at 2021-10-16 00:00:01 and a second at 00:00:02. The same two lanes apply in
+every run year. Resolution is "latest beginTime at or before the requested
+time", so an alignment entry supersedes the survey by itself, and deactivating
+one brings the survey back with nothing to renumber anywhere.
+
+A WHOLE DAY, not a minute, because Gene's answer (2026-10-16) is that a FIVE-DAY
+WINDOW is safe: "We generally use the timestamps of real data, so you generally
+have up until the first event. But a 5-day window (e.g. 2021-10-15 through
+2021-10-20) is considered safe." So -15 through -20 is ours to divide as we
+like, and "the baseline, before any alignment" is then a whole day wide rather
+than a sub-minute gap. The spare days leave room: -20 is kept for "ask with
+this one", and -10 stays outside the window for the ideal geometry, which is
+not a measurement of that year at all.
+
+The alignment day's 00:00:00 is deliberately left EMPTY, so that an sdt naming
+just that date resolves to the baseline rather than to an alignment. It is not
+hypothetical: StFwdTrackMaker/macro/build_geom.C builds its cache at
+sdt20211016. Iterations start at 00:00:01.
+
+A NEW ALIGNMENT GETS A NEW ENTRY -- never edit these.
+
+
+Using these tables locally instead of the database
+--------------------------------------------------
+To MODIFY the geometry table - try an alignment, test a shift, reproduce an old
+iteration, etc - put the tables in your working directory and tell the BFC chain 
+to force local-only with two BFC options:
+
+      NoMySQLDb,NoStarCintDb
+
+NoMySQLDb drops MySQL and NoStarCintDb drops $STAR/StarDb, leaving your own
+$PWD/StarDb as the only place tables come from. Your files then win outright
+and you never have to think about timestamps. Set-up:
+
+      mkdir -p ./StarDb/Geometry
+      cp -r $STAR/StRoot/StFstDbMaker/macro/fst ./StarDb/Geometry/fst
+      Then add new .C files with newer date and time
+
+then run the chain with NoMySQLDb,NoStarCintDb among its options, and a date & time
+later than your new files. This is the right mode for alignment work and for any 
+test of local table files.
+
+The four options, from BigFullChain.h:1159 (StBFChain.cxx:263-268 empties the
+matching directory out of the list):
+
+      NoMySQLDb        drop MySQL
+      NoStarCintDb     drop $STAR/StarDb
+      NoLocalCintDb    drop $PWD/StarDb
+      NoCintDb         drop BOTH $STAR/StarDb and $PWD/StarDb -> MySQL only
+
+  Note NoStarCintDb does not clear $STAR/.$STAR_HOST_SYS/obj/StarDb, which
+  stays in the list. That is harmless for us today -- the release has no
+  Geometry/ tables there -- but it is not literally "nothing from $STAR".
+
+  WITHOUT those options, ./StarDb does NOT simply win, and this is the most
+  misunderstood thing here, so it is measured and quoted rather than asserted:
+
+    * all .C files from EVERY search directory are pooled, and
+      St_db_Maker::FindLeft() takes the one whose timestamp is LATEST at or
+      before the requested time. Which directory it came from is irrelevant.
+    * where a file and a MySQL row both exist, St_db_Maker.cxx:827 decides:
+          case 3:   // Both SQL and CINT objects
+            if (valsCINT[0].Get()>=valsSQL[0].Get()) { kase = 2; ... } // file
+            else                                     { kase = 1; ... } // MySQL
+      again the LATER beginTime wins. Files do not categorically beat the DB.
+    * the list StBFChain builds is MySQL, $STAR/StarDb, $STAR/obj/StarDb,
+      $PWD/StarDb, $PWD/obj/StarDb -- $PWD/StarDb is FOURTH. Position in that
+      list is not precedence.
+
+    If you cannot pass the options, the other way out is a timestamp later than
+    every other entry: copy the file you want to <table>.20211113.000000.C in
+    ./StarDb and edit that.
+
+  * REMEMBER TO REMOVE IT when you want the database values back.
+
+  * CONDOR JOBS run in their own scratch directory, so ./StarDb must exist
+    THERE, not where you submitted from. Copy or link the directory into the
+    job's working/tmp directory too, and pass the same options, or the job
+    quietly uses something else and your test shows no change.
+
+
+The "misalign" BFC option is what makes any of this take effect
+---------------------------------------------------------------
+The AGML/XML geometry reads these survey tables ONLY when the bfc "misalign"
+option is on. Its entry in BigFullChain.h is
+
+    {"misalign", "", "", "", "", "-AgMLideal", "Misaligned Geometry", kFALSE},
+
+i.e. it works by taking AgMLideal OUT of the chain, which is what lets
+AgPosition apply the <Misalign> entries in the geometry XML. Without it the
+tables are ignored completely and the geometry is built ideal, however
+carefully you edited them -- no warning, no log line, the numbers simply do not
+matter.
+
+With "misalign" on, these tables feed BOTH of:
+
+  * fGeom.root generation. build_geom_misalign.C passes misalign=1, so the
+    cached geometry is built FROM these tables. The cache is a frozen snapshot:
+    once built it no longer consults the tables at all.
+
+  * MC / simulation. The simulated detector is placed with these same
+    parameters, so changing a table changes where simulated hits land, not just
+    how real hits are reconstructed.
+
+COPYING IS AS DANGEROUS AS LINKING if you forget to remove. Check your logfile
+to make sure you are picking up correct tables from correct place. And be equally 
+careful about WHICH fGeom.root you are using. 
+
+Pushing to the database
+-----------------------
+      root4star -b -q 'fstGeometry_db.C("survey22")'            dry run
+      root4star -b -q 'fstGeometry_db.C("survey22","writedb")'  store one slot
+      root4star -b -q 'fstGeometry_db.C("all","writedb")'       store every slot
+
+Dry run first -- it prints every row it would write and touches nothing. Pass a
+bad tag to list them all. "all" walks the eight slots in order, skipping
+survey22flat, which is redundant with survey22.
+
+Tags: ideal22 survey22flat survey22 ideal23 survey23 ideal24 survey24
+      ideal25 survey25
+
+An optional third argument restricts the push to ONE of the four tables:
+
+      root4star -b -q 'fstGeometry_db.C("ideal22","writedb","fstOnTpc")'
+
+That exists only for the first push, to test write permission on the smallest
+possible change. A partial update leaves the geometry inconsistent at that
+timestamp -- StFstDb::loadGeometry() chains all four tables -- so finish the
+other three straight away.
+
+Writing needs INSERT permission on Geometry_fst, granted per account -- ask
+Dmitry Arkhipkin <arkhipkin@bnl.gov>. Reads work without it, so a clean dry run
+says nothing about whether you can push.
+
+NEVER STORE THE SAME (table, beginTime) TWICE. The primary key is
+(nodeID, elementID, beginTime, flavor, deactive), so a second store at the same
+beginTime collides with the first. A new entry gets a new time of day, as in
+the table at the top.
+
+PUSHING IS NOT ENOUGH ON ITS OWN. St_db_Maker pools every candidate and takes
+the LATEST beginTime at or before the requested time, whichever source it came
+from, so files do not lose to the database by being files. The release copy in
+$STAR/StarDb/Geometry/fst was stamped 20211110.000001, later than every
+database entry, so while it existed production read it and never saw
+Geometry_fst at all. It is removed in the same commit that added this
+directory.
+
+ORDER MATTERS when doing this again for another subsystem. Removing the file
+copy while an older, higher-timestamped database entry is still active makes
+the geometry fall back to that entry silently -- no error, no log line. Get the
+database side right first, confirm it with NoCintDb at a real-data timestamp,
+and only then remove the files.
+

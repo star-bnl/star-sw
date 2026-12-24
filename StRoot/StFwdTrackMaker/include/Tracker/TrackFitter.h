@@ -23,9 +23,9 @@
 #include "StFwdTrackMaker/Common.h"
 
 #include "StFwdTrackMaker/include/Tracker/FwdHit.h"
-#include "StFwdTrackMaker/include/Tracker/TrackFitter.h"
 #include "StFwdTrackMaker/include/Tracker/STARField.h"
 #include "StFwdTrackMaker/include/Tracker/FwdGeomUtils.h"
+#include "StFstDbMaker/StFstDb.h"   // FST sensor planes come from the DB, not the geometry
 
 #include "StarGenerator/UTIL/StarRandom.h"
 #include "FitterUtils.h"
@@ -105,16 +105,19 @@ class TrackFitter {
             LOG_INFO << "Turning OFF GenFit Material Effects in stepper" << endm;
         }
 
-        // Determine which Magnetic field to use
-        // Either constant field or real field from StarFieldAdaptor
-        if (mConfig.get<bool>("TrackFitter:constB", false)) {
-            mBField = std::unique_ptr<genfit::AbsBField>(new genfit::ConstField(0., 0., 5.0)); // 0.5 T Bz
-            LOG_INFO << "StFwdTrackMaker: Tracking with constant magnetic field" << endm;
-        } else if (mConfig.get<bool>("TrackFitter:zeroB", false)) {
+        // Determine which Magnetic field to use: zero, or the real field from
+        // StarFieldAdaptor. For a CONSTANT field use StarMagField::setConstBz(true),
+        // which makes the map itself constant over the whole forward region and so
+        // reaches the adaptor, the simulation and every other maker alike.
+        if (mConfig.get<bool>("TrackFitter:zeroB", false)) {
             mBField = std::unique_ptr<genfit::AbsBField>(new genfit::ConstField(0., 0., 0.)); // ZERO FIELD
             LOG_INFO << "StFwdTrackMaker: Tracking with ZERO magnetic field" << endm;
         } else {
-            mBField = std::unique_ptr<genfit::AbsBField>(new StarFieldAdaptor());
+            // The FST-box shortcut and the far-z cutoff are both options now; see
+            // STARField.h. Defaults keep the previous behaviour apart from the sign.
+            const bool   fstConstBz = mConfig.get<bool>("TrackFitter:fieldFstConstBz", true);
+            const double zMaxField  = mConfig.get<double>("TrackFitter:fieldZMax", 450.);
+            mBField = std::unique_ptr<genfit::AbsBField>(new StarFieldAdaptor(fstConstBz, zMaxField));
             LOG_INFO << "StFwdTrackMaker: Tracking with StarFieldAdapter" << endm;
         }
         // we must have one of the two available fields at this point
@@ -126,8 +129,9 @@ class TrackFitter {
         // FwdGeomUtils looks into the loaded geometry and gets detector z locations if present
         FwdGeomUtils fwdGeoUtils( gMan );
 
-        // Create the genfit Planes for the FST sensors
-        createAllFstPlanes( fwdGeoUtils );
+        // Create the genfit Planes for the FST sensors (from StFstDb, not the
+        // geometry -- fwdGeoUtils below is still the FTT's source)
+        createAllFstPlanes();
         createAllFttPlanes( fwdGeoUtils );
         // create the EPD plane at z=375
         mEpdPlane = genfit::SharedPlanePtr(
@@ -490,17 +494,27 @@ class TrackFitter {
     bool setupTrack(Seed_t trackSeed, TVector3 *externalSeedMom = nullptr ) {
         
         mCurrentTrackSeed = trackSeed;
-        // setup the track fit seed parameters
+        // setup the track fit seed parameters. The seed charge is a bend direction
+        // read under an assumed field polarity, so it has to assume the same field
+        // this fitter will propagate in -- the zeroB override included.
         GenericFitSeeder gfs;
+        gfs.setFieldPolarity( GenericFitSeeder::fieldPolarity(
+                                  mConfig.get<bool>("TrackFitter:zeroB", false) ) );
         mCurrentSeedCharge = 0; // explicitly reset because a zero charge indicates a failed seed
         gfs.makeSeed(   trackSeed, 
                         mCurrentSeedPosition, 
                         mCurrentSeedMomentum, 
                         mCurrentSeedCharge 
                     );
-        if ( mCurrentSeedMomentum.Perp() > 1000 ) {
-            LOG_WARN << "Seed momentum is too high, setting to (0,0,1)" << endm;
-            mCurrentSeedMomentum.SetXYZ(0, 0, 1);
+        // Hold the seed to the one seeding momentum scale (FitSeedMaker::kMaxSeedPt),
+        // which GenericFitSeeder already caps itself at -- so this is a backstop for a
+        // seeder that does not. Scale the vector instead of replacing it: the direction
+        // is measured (phi, and theta from the seed baseline) even when the magnitude is
+        // not, and the previous (0,0,1) discarded both, leaving a seed with pT exactly 0.
+        if ( mCurrentSeedMomentum.Perp() > FitSeedMaker::kMaxSeedPt ) {
+            LOG_WARN << "Seed pT " << mCurrentSeedMomentum.Perp() << " over the "
+                     << FitSeedMaker::kMaxSeedPt << " GeV/c seed limit, scaling to it" << endm;
+            mCurrentSeedMomentum *= FitSeedMaker::kMaxSeedPt / mCurrentSeedMomentum.Perp();
         }
 
         if ( externalSeedMom != nullptr ) {
@@ -642,14 +656,72 @@ class TrackFitter {
      *
      * @return std::vector<genfit::SharedPlanePtr>
      */
-    void createAllFstPlanes( FwdGeomUtils &fwdGeoUtils )
+    // One GenFit plane per FST sensor, from StFstDb.
+    //
+    // The sensor placement is StFstDb::sensorPlacement(), which is the matrix
+    // FstmGeoSM.xml builds for FTUS in FSTM -- Rz(wedgeAzimuth) * Rx(flip), at
+    // z = sensorZ() -- with the survey delta composed on top. It is built from
+    // the same tables StFstHitMaker puts the hit on, so plane and measurement
+    // come from one source and cannot drift apart.
+    //
+    // NOT getSurveyDeltaSensorOnGlobal(), which this used to call. That is the
+    // survey DELTA, not a placement: identity rotation and a few mm of
+    // translation, the same for every wedge of a half, carrying no azimuth, no
+    // disk z and no face offset. Taking its origin and columns as the plane put
+    // all 108 planes at (0.07, -0.30, 0.00) cm with u,v = global x and y.
+    // Measured against the simulation's own AGML local coordinates
+    // (script/checkFstTwoSource.C, PR #40 for the truth it needs),
+    // sensorPlacement reproduces the geometry to 0.25 um in z, with the only
+    // residual a single rigid 0.3503 cm translation that is exactly fstOnTpc --
+    // the one survey row the XML's <Misalign> chain omits and the database has.
+    //
+    // This used to ask FwdGeomUtils, which navigated to
+    // /HALL_1/CAVE_1/FSTM_1/FSTD_<4+d>/FSTW_<w>/FTUS_<s>. That path does not
+    // exist in FstmGeoM or FstmGeoSM (dev2022m, dev2022sm, dev2026): those drop
+    // the FSTD disk mother and lift the sensors straight into FSTM so that each
+    // of the 108 can carry its own <Misalign> matrix. The lookup failed there and
+    // every plane sat at the origin. The database has no such variant
+    // dependence, and unlike the geometry it is per run.
+    //
+    // Index convention: the GenFit plane index IS StFstDb's flat sensor index,
+    // so there is no conversion to do here -- sensorPlacementByIndex takes it
+    // directly, and StFstDb::decodeSensorIndex is the one place that knows it
+    // unpacks to wedge 1-36 and sensor 0-2.
+    //
+    // The plane origin lands ON THE BEAM AXIS, at (0,0,sensorZ) plus survey,
+    // because FTUS is a tube segment placed on that axis and its local origin is
+    // there rather than at the sensor centroid. That is correct for a DetPlane,
+    // whose origin only has to lie IN the plane; what distinguishes the sensors
+    // is u and v, the measurement basis, which is what a planar measurement
+    // needs.
+    void createAllFstPlanes()
     {
-        // create FWD GeomUtils to get the plane locations
         for (int globalSensorIndex = 0; globalSensorIndex < kFstNumSensors; globalSensorIndex++)
         {
-            TVector3 u(1, 0, 0); 
-            TVector3 v(0, 1, 0);
-            TVector3 o = fwdGeoUtils.getFstSensorOrigin(globalSensorIndex, u, v);
+            const int wedge  = StFstDb::sensorIndexWedge( globalSensorIndex );
+            const int sensor = StFstDb::sensorIndexSensor( globalSensorIndex );
+
+            if ( wedge < 1 || sensor < 0 ) {
+                LOG_ERROR << "FST sensor index " << globalSensorIndex
+                          << " does not decode to a wedge and sensor" << endm;
+                mFstSensorPlanes.push_back(
+                    genfit::SharedPlanePtr(
+                        new genfit::DetPlane( TVector3(0, 0, 0), TVector3(1, 0, 0), TVector3(0, 1, 0) )));
+                continue;
+            }
+
+            // No survey flag passed: StFstDb::applySurvey() is the one owner, and
+            // StFstHitMaker::SetApplySurvey() is what sets it. The plane and the
+            // hit therefore cannot disagree about whether the survey is on --
+            // which matters because that particular disagreement makes the fit
+            // self-consistent at the wrong geometry, so the residual goes flat
+            // instead of responding and alignment cannot converge through it.
+            const TGeoHMatrix m = StFstDb::sensorPlacementByIndex( globalSensorIndex );
+
+            const TVector3 o = StFstDb::matrixOrigin( m );
+            const TVector3 u = StFstDb::matrixLocalX( m );
+            const TVector3 v = StFstDb::matrixLocalY( m );
+
             if (kVerbose > 1) {
                 LOG_INFO << "Adding FST Sensor " << globalSensorIndex << " at " << o.X() << ", " << o.Y() << ", " << o.Z() << endm;
                 LOG_INFO << "\tSensor " << globalSensorIndex << " U = " << u.X() << ", " << u.Y() << ", " << u.Z() << endm;

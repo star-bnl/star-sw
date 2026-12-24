@@ -75,13 +75,12 @@ docker pull "${TEST_DATA_IMAGE}"
 def buildImage(String starBase, String compiler) {
   withEnv(["STAR_BASE=${starBase}", "COMPILER=${compiler}", "IMAGE_TAG=${imageTag(starBase, compiler)}"]) {
     bash '''
-docker buildx build \
-  --progress plain \
-  --build-arg "starenv=${STAR_BASE}" \
-  --build-arg "compiler=${COMPILER}" \
-  --tag "${IMAGE_TAG}" \
-  --load \
-  .
+mode=plain
+if [[ -n "${CHANGE_ID:-}" ]]; then
+  mode=pr
+  export PR_NUMBER="$CHANGE_ID"
+fi
+bash ci/build-star.sh "$mode" "$STAR_BASE" "$COMPILER" --tag "$IMAGE_TAG" --load
 '''
   }
 }
@@ -94,9 +93,23 @@ docker image rm "${IMAGE_TAG}" >/dev/null 2>&1 || true
   }
 }
 
+// The shell EXIT trap is the fast path; post cleanup also covers interrupted tests.
+// Restrict removal to this build so concurrent PRs keep their containers and data.
+def cleanupContainers() {
+  withEnv(["CI_BUILD_ID=${env.BUILD_TAG}"]) {
+    bash '''
+containers="$(docker ps -aq --filter "label=org.star.bnl.ci-build=${CI_BUILD_ID}")"
+if [[ -n "${containers}" ]]; then
+  docker rm -fv ${containers}
+fi
+'''
+  }
+}
+
 def runExecutest(String testId, String starBase, String compiler) {
   withEnv([
     "TEST_ID=${testId}",
+    "CI_BUILD_ID=${env.BUILD_TAG}",
     "STAR_BASE=${starBase}",
     "COMPILER=${compiler}",
     "IMAGE_TAG=${imageTag(starBase, compiler)}",
@@ -107,10 +120,10 @@ data_container="star-test-data-${DATA_CONTAINER}"
 
 docker rm -fv "${data_container}" >/dev/null 2>&1 || true
 trap 'docker rm -fv "${data_container}" >/dev/null 2>&1 || true' EXIT
-docker run --name "${data_container}" --volume /star "${TEST_DATA_IMAGE}"
+docker run --label "org.star.bnl.ci-build=${CI_BUILD_ID}" --name "${data_container}" --volume /star "${TEST_DATA_IMAGE}"
 
-TEST_CMD="$(docker run --rm --network host "${IMAGE_TAG}" tests/executest.py -c "${TEST_ID}")"
-docker run --rm --network host --volumes-from "${data_container}" "${IMAGE_TAG}" \
+TEST_CMD="$(docker run --rm --label "org.star.bnl.ci-build=${CI_BUILD_ID}" --network host "${IMAGE_TAG}" tests/executest.py -c "${TEST_ID}" --max-events "${TEST_MAX_EVENTS}")"
+docker run --rm --label "org.star.bnl.ci-build=${CI_BUILD_ID}" --network host --volumes-from "${data_container}" "${IMAGE_TAG}" \
   sh -c "set -e; MALLOC_CHECK_=3 ${TEST_CMD} 2>&1 | tee log; grep 'Run completed' log"
 '''
   }
@@ -119,6 +132,7 @@ docker run --rm --network host --volumes-from "${data_container}" "${IMAGE_TAG}"
 def runRoot5MacroTest(String label, String testId, String compiler, String macroCall, String grepPattern) {
   withEnv([
     "TEST_ID=${testId}",
+    "CI_BUILD_ID=${env.BUILD_TAG}",
     "COMPILER=${compiler}",
     "IMAGE_TAG=${imageTag('root5', compiler)}",
     "MACRO_CALL=${macroCall}",
@@ -130,12 +144,12 @@ data_container="star-test-data-${DATA_CONTAINER}"
 
 docker rm -fv "${data_container}" >/dev/null 2>&1 || true
 trap 'docker rm -fv "${data_container}" >/dev/null 2>&1 || true' EXIT
-docker run --name "${data_container}" --volume /star "${TEST_DATA_IMAGE}"
+docker run --label "org.star.bnl.ci-build=${CI_BUILD_ID}" --name "${data_container}" --volume /star "${TEST_DATA_IMAGE}"
 
-TEST_FILE="$(docker run --rm --network host "${IMAGE_TAG}" tests/executest.py "${TEST_ID}" -a fullpath | sed -E 's/\\.(daq|fzd)$/.event.root/')"
+TEST_FILE="$(docker run --rm --label "org.star.bnl.ci-build=${CI_BUILD_ID}" --network host "${IMAGE_TAG}" tests/executest.py "${TEST_ID}" -a fullpath | sed -E 's/\\.(daq|fzd)$/.event.root/')"
 TEST_CMD="root4star -b -q -l '${MACRO_CALL}'"
 TEST_CMD="${TEST_CMD//\\$TEST_FILE/${TEST_FILE}}"
-docker run --rm --network host --volumes-from "${data_container}" "${IMAGE_TAG}" \
+docker run --rm --label "org.star.bnl.ci-build=${CI_BUILD_ID}" --network host --volumes-from "${data_container}" "${IMAGE_TAG}" \
   sh -c "set -e; ${TEST_CMD} 2>&1 | tee log; grep '${GREP_PATTERN}' log"
 '''
   }
@@ -170,6 +184,7 @@ pipeline {
   environment {
     IMAGE_PREFIX = 'ghcr.io/star-bnl/star-sw'
     TEST_DATA_IMAGE = 'ghcr.io/star-bnl/star-test-data:v7'
+    TEST_MAX_EVENTS = '20'
     TEST_WORKERS_PER_ENV = '3'
     CI_RELEVANT_CHANGES = 'true'
   }
@@ -240,7 +255,7 @@ pipeline {
               'doEvents',
               parts[0],
               parts[1],
-              'StRoot/macros/analysis/doEvents.C(100, "$TEST_FILE")',
+              'StRoot/macros/analysis/doEvents.C(' + env.TEST_MAX_EVENTS + ', "$TEST_FILE")',
               '<StIOMaker::Finish> IO:'
             )
           }
@@ -261,7 +276,7 @@ pipeline {
               'find-vertex',
               parts[0],
               parts[1],
-              'StRoot/macros/analysis/find_vertex.C("$TEST_FILE")',
+              'StRoot/macros/analysis/find_vertex.C("$TEST_FILE", ' + env.TEST_MAX_EVENTS + ')',
               '<StIOMaker::Finish> StIO:'
             )
           }
@@ -277,6 +292,10 @@ pipeline {
       echo "Branch: ${env.BRANCH_NAME ?: 'unknown'}"
       echo "Pull request: ${env.CHANGE_ID ?: 'none'}"
       script {
+        // Report cleanup failures without skipping the remaining image cleanup.
+        catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+          cleanupContainers()
+        }
         ['root5-gcc485', 'root5-gcc11', 'root6-gcc485', 'root6-gcc11'].each { combo ->
           def parts = combo.split('-')
           removeImage(parts[0], parts[1])

@@ -73,6 +73,7 @@ static const DbAlias_t fDbAlias[] = {// geometry  Comment            old
   {"y2008c",      20071101,     3, "y2008c",   "TOF fix & TPCE redused,AgML"},
   {"y2008d",      20071101,     4, "y2008d",   "Honey sandwich fix,AgML"},
   {"y2008e",      20071101,     5, "y2008e",   "LOW_EM central calorimter cuts,AgML"},
+  {"y2008f",      20071101,     6, "y2008f",   "Updated Support Cone,AgML"},
   // 
 
   {"y2009",       20081215,     0, "y2009",    "based on TGeomanager of YF,AgML"},
@@ -80,12 +81,14 @@ static const DbAlias_t fDbAlias[] = {// geometry  Comment            old
   {"y2009b",      20081215,     2, "y2009b",   "y2009+ecalgeo6(JW) w/ old tracking cuts in eemc.,AgML"},
   {"y2009c",      20081215,     3, "y2009c",   "TOF fix & TPCE redused,AgML"},
   {"y2009d",      20081215,     4, "y2009d",   "Honey sandwich fix,AgML"},
+  {"y2009e",      20081215,     5, "y2009e",   "Updated support cone,AgML"},
 
   {"y2010x",      20091215,     0, "y2010x",   "Y2010 asymptotic, AgML"},
   {"y2010",       20091215,     0, "y2010",    "y2009+full BTOF,AgML"},
   {"y2010a",      20091215,     1, "y2010a",   "y2010 production tag,AgML"},
   {"y2010b",      20091215,     2, "y2010b",   "TOF fix & TPCE redused,AgML"},
   {"y2010c",      20091215,     3, "y2010c",   "Honey sandwich fix,AgML"},
+  {"y2010d",      20091215,     4, "y2010d",   "Updated support cone,AgML"},
 
   {"y2011",       20101215,     0, "y2011",    "y2011 TOF fix & TPCE redused & honey,AgML"},
   {"y2011a",      20101215,     1, "y2011a",   "y2011a == y2011 now ,AgML"},
@@ -137,6 +140,7 @@ static const DbAlias_t fDbAlias[] = {// geometry  Comment            old
 
   {"y2017",       20161215,     0, "y2017",    "y2017 development geometry, AgML,xgeometry"},   
   {"y2017a",      20161215,     1, "y2017a",   "y2017 production  geometry, AgML,xgeometry"},   
+  {"y2017b",      20161215,     2, "y2017b",   "Updated support cone, AgML,xgeometry"},   
 
  
   {"y2018x",      20171215,     0, "y2018x",   "y2018x experimental TPC geometry, AgML,xgeometry"},   
@@ -144,33 +148,44 @@ static const DbAlias_t fDbAlias[] = {// geometry  Comment            old
   {"y2018a",      20171215,     3, "y2018a",   "y2018a physics production geometry version A, AgML,xgeometry"},   
   {"y2018b",      20171215,     4, "y2018b",   "y2018b physics production geometry version B, AgML,xgeometry"},   
   {"y2018c",      20171215,     5, "y2018c",   "y2018c physics production geometry version C (FXT @ 200.7 cm), AgML,xgeometry"},   
+  {"y2018d",      20171215,     6, "y2018d",   "y2018d updated support cone, AgML,xgeometry"},   
 
   {"y2019",       20181215,     0, "y2019",    "y2019 development geometry, AgML,xgeometry"},   
   {"y2019a",      20181215,     1, "y2019a",   "y2019a first production release geometry, AgML,xgeometry"},   
   {"y2019b",      20181215,     2, "y2019b",   "y2019a production geometry (FXT @ 200.0cm), AgML,xgeometry"},   
+  {"y2019c",      20181215,     3, "y2019c",   "y2019a updated support cone, AgML,xgeometry"},   
 
   {"y2020",       20191120,     0, "y2020",    "y2020 development geometry, AgML,xgeometry"},   
   {"y2020a",      20191120,     1, "y2020a",   "y2020 fast-offline geometry, AgML,xgeometry"},   
   {"y2020b",      20191120,     2, "y2020b",   "y2020 production geometry (FXT @ 200.0 cm), AgML,xgeometry"},   
+  {"y2020c",      20191120,     3, "y2020c",   "y2020 updated support cone, AgML,xgeometry"},   
 
   {"y2021",       20201215,     0, "y2021",    "y2021 development geometry, AgML,xgeometry"},   
   {"y2021a",      20201215,     1, "y2021a",   "y2021 first production geometry, AgML,xgeometry"},   
   {"y2021b",      20201215,     2, "y2021b",   "y2021 production geometry (FXT @ 200.0 cm), AgML,xgeometry"},   
-
+  {"y2021c",      20201215,     3, "y2021c",   "y2021 updated support cone, AgML,xgeometry"},   
   
   {"y2022",       20211015,     0, "y2022",    "y2022 first cut geometry, AgML,xgeometry"},   
   {"y2022a",      20211015,     1, "y2022a",   "y2022 production geometry, AgML,xgeometry"},  
   {"y2022b",      20211015,     2, "y2022b",   "y2022 production geometry (FXT @ 200.0 cm), AgML,xgeometry"},  
+  {"y2022c",      20211015,     3, "y2022c",   "y2022 updated support cone, AgML,xgeometry"},  
 
  { "y2023",       20230410,     0, "y2023",    "y2023 first cut geometry, AgML,xgeometry"},    
  { "y2023a",      20230410,     1, "y2023a",    "y2023a production geometry, AgML,xgeometry"},    
  { "y2023b",      20230410,     2, "y2023b",    "y2023a production geometry (FXT @ 200.0 cm), AgML,xgeometry"},    
+ { "y2023c",      20230410,     3, "y2023c",   "y2023c updated support cone, AgML,xgeometry"},    
 
  { "y2024",       20231210,     0, "y2024",    "y2024 first cut geometry, AgML,xgeometry"},    
  { "y2024a",      20231210,     1, "y2024a",    "y2024a production geometry, AgML,xgeometry"},    
  { "y2024b",      20231210,     2, "y2024b",    "y2024b production geometry (FXT @ 200.0 cm), AgML,xgeometry"},    
+ { "y2024c",      20231210,     3, "y2024c",   "y2024c updated support cone, AgML,xgeometry"},    
 
- { "y2025",       20241210,     0, "y2025",    "y2025 first cut geometry, AgML,xgeometry"},    
+ { "y2025",       20241210,     0, "y2025",    "y2025 first cut geometry, AgML,xgeometry"},
+ { "y2025a",       20241210,     1, "y2025a",    "y2025a production (ident w/ y2025), AgML,xgeometry"},     
+ { "y2025b",      20241210,     2, "y2025b",   "y2025b updated support cone, AgML,xgeometry"},     
+
+ { "y2026",       20251210,     0, "y2026",    "y2026 first cut geometry (ident w/ y2025), AgML,xgeometry"},
+ { "y2026a",       20251210,     1, "y2026a",    "y2026a production (ident w/ y2025a), AgML,xgeometry"},     
 
   {"dev2021",     21201210,     1, "dev2021",  "-deprecated- geometry for 2021+ forward program,AgML,xgeometry"},
   {"dev2022",     21211210,     1, "dev2022",  "development geometry for 2022+ forward program,AgML,xgeometry"},
@@ -181,43 +196,43 @@ static const DbAlias_t fDbAlias[] = {// geometry  Comment            old
   //
   // Move DEVT and upgrade series +100 years along timeline else they interfere with y2018+ runs
   //
-  {"devT",        21170101,     0, "devT",      "dev geo for Inner Tpc Sector Upgrade, Variant 1,AgML,xgeometry"}, // 
-  {"devTA",       21170101,     1, "devTA",     "dev geo for Inner Tpc Sector Upgrade, Variant 1"}, // 
-  {"devTB",       21170101,     2, "devTB",     "dev geo for Inner Tpc Sector Upgrade, Variant 2"}, // 
-  {"devTC",       21170101,     3, "devTC",     "dev geo for Inner Tpc Sector Upgrade, Variant 3"}, // 
-  {"devTD",       21170101,     4, "devTD",     "dev geo for Inner Tpc Sector Upgrade, Variant 4"}, // 
-  {"devTE",       21170101,     5, "devTE",     "dev geo for Inner Tpc Sector Upgrade, Variant 5"}, // 
-  {"devTF",       21170101,     6, "devTF",     "dev geo for Inner Tpc Sector Upgrade, Variant 5"}, // 
+  //  {"devT",        21170101,     0, "devT",      "dev geo for Inner Tpc Sector Upgrade, Variant 1,AgML,xgeometry"}, // 
+  //  {"devTA",       21170101,     1, "devTA",     "dev geo for Inner Tpc Sector Upgrade, Variant 1"}, // 
+  //  {"devTB",       21170101,     2, "devTB",     "dev geo for Inner Tpc Sector Upgrade, Variant 2"}, // 
+  //  {"devTC",       21170101,     3, "devTC",     "dev geo for Inner Tpc Sector Upgrade, Variant 3"}, // 
+  //  {"devTD",       21170101,     4, "devTD",     "dev geo for Inner Tpc Sector Upgrade, Variant 4"}, // 
+  //  {"devTE",       21170101,     5, "devTE",     "dev geo for Inner Tpc Sector Upgrade, Variant 5"}, // 
+  //  {"devTF",       21170101,     6, "devTF",     "dev geo for Inner Tpc Sector Upgrade, Variant 5"}, // 
 
-  {"upgr01",      21190101,     4, "upgr01",   ""},
-  {"upgr02",      21190101,     5, "upgr02",   ""},
-  {"upgr03",      21190101,     6, "upgr03",   ""},
-  {"upgr04",      21190101,     7, "upgr04",   ""},
-  {"upgr05",      21190101,     8, "upgr05",   ""},
-  {"upgr06",      21190101,     9, "upgr06",   ""},  // what happened to 6? Historical not re-used
-  {"upgr07",      21190101,    10, "upgr07",   ""},
-  {"upgr08",      21190101,    11, "upgr08",   ""},
-  {"upgr09",      21190101,    12, "upgr09",   ""},
-  {"upgr10",      21190101,    13, "upgr10",   ""},
-  {"upgr11",      21190101,    14, "upgr11",   ""},
-  {"upgr12",      21190101,    15, "upgr12",   ""},
-  {"upgr13",      21190101,    16, "upgr13",   ""},
-  {"upgr14",      21190101,    17, "upgr14",   ""},
-  {"upgr15",      21190101,    18, "upgr15",   ""},
-  {"upgr16",      21190101,    19, "upgr16",   ""},
-  {"upgr17",      21190101,    20, "upgr17",   ""},
-  {"upgr16a",     21190101,    21, "upgr16a",  ""},
+  //  {"upgr01",      21190101,     4, "upgr01",   ""},
+  //  {"upgr02",      21190101,     5, "upgr02",   ""},
+  //  {"upgr03",      21190101,     6, "upgr03",   ""},
+  //  {"upgr04",      21190101,     7, "upgr04",   ""},
+  //  {"upgr05",      21190101,     8, "upgr05",   ""},
+  //  {"upgr06",      21190101,     9, "upgr06",   ""},  // what happened to 6? Historical not re-used
+  //  {"upgr07",      21190101,    10, "upgr07",   ""},
+  //  {"upgr08",      21190101,    11, "upgr08",   ""},
+  //  {"upgr09",      21190101,    12, "upgr09",   ""},
+  //  {"upgr10",      21190101,    13, "upgr10",   ""},
+  //  {"upgr11",      21190101,    14, "upgr11",   ""},
+  //  {"upgr12",      21190101,    15, "upgr12",   ""},
+  //  {"upgr13",      21190101,    16, "upgr13",   ""},
+  //  {"upgr14",      21190101,    17, "upgr14",   ""},
+  //  {"upgr15",      21190101,    18, "upgr15",   ""},
+  //  {"upgr16",      21190101,    19, "upgr16",   ""},
+  //  {"upgr17",      21190101,    20, "upgr17",   ""},
+  //  {"upgr16a",     21190101,    21, "upgr16a",  ""},
   // Future development:
   //  {"simpletpc",   20200102,    16, "simpletpc",""},
   //  {"upgr20",      20200102,    17, "upgr20",   "y2007 +  one TOF"}, // advertized simu 20061101
   //  {"upgr21",      20200102,    18, "upgr21",   "y2007 + full TOF"}, // advertized simu 20061101
   //  {"dev13",       20200102,    19, "dev13",    "dev geo for 2013"}, // 
   //  {"devE",        20200102,    20, "devE",     "dev geo for Erick"}, // 
-  {"dev14",       21200102,    21, "dev14",    "dev geo for 2014,AgML,xgeometry"},  
+  //  {"dev14",       21200102,    21, "dev14",    "dev geo for 2014,AgML,xgeometry"},  
   //  {"eStar2",      20200102,    22, "eStar2",   "dev geometry for eStar"},
   // eStar simulations starting w/ timestamp 12/10/2020
-  {"eStar2",      21201210,     0, "eStar2",   "dev geometry for eStar,AgML,xgeometry"},
-  {"dev2020",     21201210,     1, "dev2020",  "development geometry for 2020+,AgML,xgeometry"},
+  //  {"eStar2",      21201210,     0, "eStar2",   "dev geometry for eStar,AgML,xgeometry"},
+  //  {"dev2020",     21201210,     1, "dev2020",  "development geometry for 2020+,AgML,xgeometry"},
 
   {0,                    0,     0,        0,    0}
 };

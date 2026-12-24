@@ -1,0 +1,45 @@
+name: Cache Cons compilation
+description: Share the BuildKit ccache mount between main and pull request builds.
+inputs:
+  builder:
+    description: Buildx builder used for the STAR image
+    required: true
+  namespace:
+    description: CCACHE_NAMESPACE passed to the Docker build by ci/build-star.sh
+    required: true
+  starenv:
+    description: ROOT and compiler combination, such as root6-gcc485
+    required: true
+  cache-prefix:
+    description: Separate manual builds from the default branch's cache
+    default: ''
+  cache-revision:
+    description: Source revision or merged tree being built
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Cache compiled objects
+      id: ccache
+      uses: actions/cache@v4
+      with:
+        path: ${{ runner.temp }}/star-sw-ccache
+        key: ${{ inputs.cache-prefix || 'star-sw-ccache' }}-${{ runner.arch }}-${{ inputs.starenv }}-${{ hashFiles('Dockerfile') }}-${{ inputs.cache-revision || github.sha }}
+        restore-keys: |
+          ${{ inputs.cache-prefix || 'star-sw-ccache' }}-${{ runner.arch }}-${{ inputs.starenv }}-${{ hashFiles('Dockerfile') }}-
+
+    # BuildKit cache mounts need a separate export on GitHub-hosted runners.
+    - name: Transfer the compiler cache
+      uses: reproducible-containers/buildkit-cache-dance@5b81f4d29dc8397a7d341dba3aeecc7ec54d6361 # v3.3.0
+      with:
+        builder: ${{ inputs.builder }}
+        scratch-dir: ${{ runner.temp }}/star-sw-ccache-scratch
+        cache-map: |
+          {
+            "${{ runner.temp }}/star-sw-ccache": {
+              "target": "/ccache",
+              "id": "${{ inputs.namespace }}-${{ inputs.starenv }}",
+              "sharing": "locked"
+            }
+          }
+        skip-extraction: ${{ steps.ccache.outputs.cache-hit == 'true' }}

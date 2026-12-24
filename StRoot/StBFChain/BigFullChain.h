@@ -67,6 +67,7 @@ Bfc_st BFC[] = { // standard chains
   {"AgMLlib",     "",  "","",            "","StarAgmlUtil,StarAgmlLib",             "AgML support", kFALSE},
   {"AgML"        ,""  ,"","AgMLlib,-Agi,-VmcGeo","","Geometry,StarGeometry"
    ,                                                            "Alias VmcGeometry to AgiLGeometry",kFALSE},
+  {"FwdGeo"      ,""  ,"","AgMLlib,-Agi,-VmcGeo","","Geometry,StarGeometry",           "AgML Alias",kFALSE},
 #else /* __AgMLonFly__ */
   {"AgML"        ,""  ,"","-Agi,-VmcGeo","",""                      //StarAgmlLib,Geometry,StarGeometry
    ,                                                            "Alias VmcGeometry to AgiLGeometry",kFALSE},
@@ -1577,6 +1578,8 @@ Bfc_st BFC[] = { // standard chains
   {"fst","fstChain","","fstRawHit,fstCluster,fstHit", "StMaker","StChain","FST chain"              ,kFALSE},
   {"fstFastSim","","fstChain","StMcEvent,StEvent","StFstFastSimMaker","StFstSimMaker","FST fast simulator", 
                                                                                                     kFALSE},
+  {"fstSlowSim","","fstChain","FstUtil,fstDb","StFstSlowSimMaker","StFstSimMaker","FST slow simulator",
+                                                                                                    kFALSE},
   {"fstRawHit", "", "fstChain", "FstUtil,fstDb","StFstRawHitMaker", "StFstRawHitMaker","FST raw hit maker", 
                                                                                                     kFALSE},
   {"fstCluster", "", "fstChain", "fstRawHit","StFstClusterMaker",  "StFstClusterMaker","FST Cluster maker", 
@@ -1727,20 +1730,29 @@ Bfc_st BFC[] = { // standard chains
    "StFcsPointMaker","StFcsPointMaker,libMinuit","Fill FCS points",                                 kFALSE},
   {"fcsPi0Libs","", "", "MuDst", "", "StFcsPi0FinderForEcal", "Libs for FCS Pi0 Finder",            kFALSE},
   // FTT
-  {"ftt","fttChain","","FttDat,FttHitCalib,FttClu,FttPoint", "StMaker","StChain","FST chain"        ,kFALSE}, 
+  {"ftt","fttChain","","FttDat,FttHitCalib,FttClu,FttPoint", "StMaker","StChain","FTT chain"        ,kFALSE}, 
   {"FttDat","","fttChain","StEvent","StFttRawHitMaker","StFttRawHitMaker,StEvent",
                                                             "sTGC Raw hit maker",                   kFALSE},
   {"FttHitCalib","","fttChain","StEvent,MuDST","StFttHitCalibMaker","StFttHitCalibMaker,StFttRawHitMaker,StEvent",
                                                             "sTGC hit calib maker",                 kFALSE},
+  {"fttFastSim","","fttChain","StEvent,fttDb","StFttFastSimMaker","StFttSimMaker,StEvent,StFttDbMaker",
+                                                            "sTGC fast simulator",                  kFALSE},
+  {"fttSlowSim","","fttChain","StEvent,fttDb","StFttSlowSimMaker","StFttSimMaker,StEvent,StFttDbMaker",
+                                                            "sTGC slow simulator",                  kFALSE},
   {"FttClu","","fttChain","StEvent,fttDb","StFttClusterMaker","StFttClusterMaker,StEvent,StFttDbMaker", 
                                                                            "sTGC Cluster maker",    kFALSE},
   {"FttPoint","","fttChain","StEvent,fttDb","StFttPointMaker","StFttPointMaker,StEvent,StFttDbMaker", 
                                                                              "sTGC Point maker",    kFALSE},
+  {"FttCluPoint","","fttChain","StEvent,fttDb,FttClu","StFttClusterPointMaker",
+   "StFttClusterPointMaker,StEvent,StFttDbMaker",
+                                                     "sTGC Cluster+Point maker",                    kFALSE},
   {"FttQA","","fttChain","","StFttQAMaker","StFttQAMaker", "sTGC Raw hit QA maker",                 kFALSE},
 
-  {"FwdTrack","","","fcsDb","StFwdTrackMaker",
-   "XMLIO,genfit2,KiTrack,StarGeneratorUtil,libMathMore,StEventUtilities,StEpdUtil,StFwdTrackMaker",
+  {"FwdTrack","","","fcsDb,fstDb","StFwdTrackMaker",
+   "XMLIO,genfit2,KiTrack,StarGeneratorUtil,libMathMore,StEventUtilities,StEpdUtil,StFstDbMaker,StFwdTrackMaker",
                                                                              "Forward Track Maker", kFALSE},
+  {"FcsTrackMatch","","","FwdTrack","StFcsTrackMatchMaker","StFcsTrackMatchMaker",
+                                                                "Forward Track to FCS Match Maker", kFALSE},
 
 #if 0
   {"fpd"         ,"fpd","","",                  "StFpdMaker","StFpdMaker","FPD/BBC Data base chain",kFALSE},

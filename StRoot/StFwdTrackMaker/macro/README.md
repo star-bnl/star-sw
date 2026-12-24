@@ -370,7 +370,6 @@ The `<TrackFitter ... >` block can contain:
 - atribute `refitSi="true|false"` : controls whether or not tracks are refit with Si hits
 - attribute : `mcSeed="true|false"` : only used for simulation. If true, then use the mc pt and eta values to seed the track fit (with some blurring).
 - attribte `zeroB="true|false"` : if true, use zero field
-- attribte `constB="true|false"` : if true, use constant 0.5 T field everywhere
 
   - `<Vertex ...>` block : controls vertex in track fitting
     - attribute `sigmaXY` : transverse uncertainty

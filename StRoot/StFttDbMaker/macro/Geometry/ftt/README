@@ -1,0 +1,158 @@
+Geometry/ftt survey + alignment slots for the sTGC
+==================================================
+
+Three tables per slot: stgcOnTpc (1 row), stationOnStgc (4), pentOnStation (16).
+Row order is what AGML's <Misalign row="N"/> indexes; pentOnStation row =
+4*station + pent, pent order A,D,C,B (script/fttQuadConvention.C).
+
+StFttDb composes them as
+
+    AGML placeholder + stgcOnTpc + stationOnStgc[station] + pentOnStation[row]
+
+with the placeholder = (phx[pent], 5.9, zstation) cm, phx = {0,0,-6.5,+6.5},
+zstation = {312.342, 329.953, 347.637, 365.422}.  Translations are cm; StFttDb's
+X/Y shifts are mm, so t0/t1 are scaled by 10 and t2 adds straight to z.
+
+Slots, Run 22 (Gene's rule: one date per run year, just before the run; the
+day-15..20 window is the safe one, and -10 ideal is outside it on purpose):
+
+  -10  20211010.000000  ideal: all identity. The symmetric placeholder AGML
+                        started from, before the detector was built.
+  -11  20211011.000000  SURVEY: the numbers that were hardcoded in StFttDb as
+                        X_shift_Quad*/Y_shift_Quad*/idealPlaneZLocations_Quad*.
+                        Survey of the built detector, no alignment folded in.
+  -15  20211015.000001  baseline: that survey PLUS the first FST->sTGC alignment
+                        (the row comments carry the geo/align split).
+  -16  --               the alignment program's lane, iterations in the seconds
+                        field. Day -16 00:00:00 stays empty on purpose so an sdt
+                        naming only that date falls back to the -15 baseline.
+  -20  --               kept free for "ask with this one".
+
+The -11 slot is a whole day wide (nothing is written at -12..-14), so a job can
+name it as sdt20211012.000000 without hitting a sub-minute gap.
+
+Why -11 exists at all: the hardcoded numbers are survey, not design, and until
+now they lived only in the code -- and only there, since every -15 and later
+entry has the survey ADDED to an alignment and cannot be separated from it by a
+timestamp. Ideal (all zeros) is up to 48.49 mm and 2.91 mm in z away from them,
+~15 strips at the 3.2 mm pitch, so "no DB" and "ideal" are not the same
+geometry and the difference is not negligible.
+
+Verify before pushing, end to end through StFttDb, nothing inlined:
+
+    root4star -l -b -q 'script/fttSurveySlotCheck.C(20211012)'   # PASS, 48/48 exact
+    root4star -l -b -q 'script/fttSurveySlotCheck.C(20220322)'   # real data, unchanged
+
+DB side, 2026-11-06: UNBLOCKED. Dmitry created stgcOnTpc, stationOnStgc and
+pentOnStation in Geometry_ftt on 2026-11-05, with StationIDs (4) and PentIDs
+(16) for the two indexed ones. All 29 columns of stgcOnTpc are identical to the
+proven Geometry_fst.fstOnTpc; the Nodes rows carry structName=Survey and
+indexName Station/Pent, which is the elementID=None style Geometry_tpc and
+Geometry_svt use, so the element list comes from the *IDs tables rather than a
+1-N range as in Geometry_fst. akio has SELECT,INSERT on Geometry_ftt -- INSERT
+only, so a wrong row cannot be deleted by us, only superseded by a later
+beginTime or deactivated by the DBAs. One cosmetic difference: schema.type for
+Id is "long" here and "int" in all seven other Geometry databases. Harmless --
+the 4 padding bytes after "int Id" make the offsets and the 184-byte struct
+size identical either way, and the stored row reads back Id=1.
+
+The push macro is fttGeometry_db.C in the parent directory.
+
+First slot PUSHED 2026-11-06, one row, as the round-trip test Dmitry asked for:
+
+    root4star -l -b -q '.../fttGeometry_db.C("run22ideal","writedb","stgcOnTpc")'
+
+Deliberately the identity slot, so the push is a no-op by construction: the
+table was empty, and identity adds no misalignment. Verified four ways -- the
+row on the master (all 20 Survey members exact, comment=0x49 'I', which is what
+the STAR one-byte memcpy convention stores), 1 row on all eight read servers,
+a read back through St_db_Maker/StDbBroker/StDbLib giving Id=1 and identity,
+and the beginTime boundary (nothing at 2021-10-09, the row at 2021-10-11 and at
+2025-03-15). The other two tables correctly answer "has No data for query".
+
+This now matters to production in a way it did not before: PR #20 has landed,
+so DEV's xgeometry.so (relinked 2026-11-06) carries 34 Geometry/ftt <Misalign>
+paths and every AGML build queries these three tables. PR #23 has NOT landed --
+DEV's StFttDbMaker has no loadGeometry at all -- so AGML is the only consumer
+today. Pushing anything NON-identity changes production geometry.
+
+run22ideal COMPLETE 2026-11-06: stationOnStgc (4 rows) and pentOnStation (16)
+followed, at Dmitry's request, to prove the INDEXED path before mass upload.
+All three tables read back through St_db_Maker: 1 / 4 / 16 rows, every row
+identity, Ids in order, and the same counts on all eight read servers. Nothing
+before 2021-10-10 (checked at 2021-10-09), the full set at 2021-10-11 and at
+2025-03-15.
+
+The indexed path needed a FIX first, and it is the trap in this directory.
+Geometry_ftt uses elementID='None' + indexName, so the element list comes from
+StationIDs (1-4) and PentIDs (1-16); Geometry_fst instead puts a range ("1-36")
+in its Nodes row, and the range is the ONLY form StDbSql::readTableInfo turns
+into a table element list. With indexName it sets just the element NAME, leaves
+the list null, and both StDbTable::StreamAccessor overloads then quietly fill a
+null list with 0..n-1. Stored that way elementID 0 is invisible to every read
+(selectElements asks for In(1,2,3,4)) and Station 4 goes missing. fttGeometry_db.C
+now passes the element ids explicitly, taken from each row's own Id -- every file
+here numbers its rows 1..N in <Misalign row="N"/> order, so Id == elementID and a
+stored row can be checked against its file by eye. The dry run prints them.
+
+Do NOT "simplify" that back to a bare SetTable(rows,nrows). stgcOnTpc is the one
+table that keeps the bare form: it is not indexed, it stored elementID 0, and it
+must stay consistent with that row.
+
+Two more things worth keeping in mind for the remaining ten tags. We hold INSERT
+but NOT DELETE on Geometry_ftt, and StDbSql's own rollback on a partial write is
+a DELETE -- so a 16-row write that fails halfway cannot be cleaned up by us, only
+by the DBAs. And reading a stored row back needs StUtilities and StDbBroker
+loaded before St_db_Maker, or root4star dies on an undefined
+StMessageManager::Instance.
+
+The other ten tags went in 2026-11-06 with `all`, after the macro learned to
+refuse a blind insert: it now asks what is at a beginTime first and skips an
+identical slot, refuses a differing or PARTIAL one, and refuses if it cannot
+read. `all` is therefore idempotent and is the way to push. 231 rows in total,
+every slot complete, verified field by field against these files (33 of 33
+table-slots "already identical", zero diffs) and resolving correctly through
+St_db_Maker in all four run years: 2022-03-22 and 2023-05-01 give iter3,
+2024-02-10 and 2025-03-15 give run24iter1.
+
+THE -11 SURVEY SLOT WAS MISSING and was added afterwards as tag `run22survey`,
+pushed 2026-11-06, and sdt20211012 now serves the survey (pent row 1 = 0.809,
+3.634) where it served identity before.
+The three 20211011.000000.C files had always been here, but no tag mapped to
+them, so `all` could not push them and did not: sdt20211012 was served the
+2021-10-10 identity instead of the survey, silently, which is the whole 48.49 mm.
+If another slot is ever added as files only, it is invisible to this macro --
+the tag list is the only index of what exists.
+
+AND IT HAPPENED AGAIN, to the four slots written on 2026-10-24 by the 17.55 mm
+strip-offset re-derivation. Same cause exactly: files with no tag. It stayed
+hidden two weeks longer because ./StarDb/Geometry/stgc held the same numbers, so
+every local run read the corrected lane and only the DB was stale -- until the
+tables were renamed to Geometry/ftt (29ad06284c) cut that lane off and the chain
+fell back 17.55 mm. Tags run22iter4 / run23est2 / run24iter2 / run25est2 added
+and pushed 2026-11-11.
+
+The lesson is not "remember to add a tag". It is that a file in this directory
+with no tag is INVISIBLE, and nothing in the chain complains: write the tag in
+the same commit as the file, always.
+
+Final state 2026-11-11: 16 slots per table, 16 / 64 / 256 = 336 rows, all 48
+table-slots verified identical to these files, replicated to all eight read
+servers. What each run year resolves to:
+
+    2022-03-22, 2023-05-01   run22iter4 / run23est2   pent row 1 = 0.34345, 2.85035
+    2024-02-10, 2025-03-15   run24iter2 / run25est2   pent row 1 = 0.19294, 4.00062
+
+Both are the matched pair for the fGeom caches built on 2026-10-24/25
+(dev2022sm.misalign1.sdt20211112.000004 and y2024.misalign1.sdt20240622.iter2):
+the DB entry is byte-equal to the local file each cache was built from, so no
+cache rebuild was needed and none should be done to "match" this push.
+
+Those two README figures are checkable against the files, which is a cheap way
+to confirm the right slot went in: max |t0| over the -11 pentOnStation rows is
+4.849 cm = 48.49 mm (row 16) and max |t2| is 0.291 cm = 2.91 mm (row 11).
+
+Push all three tables of a tag together -- StFttDb::loadGeometry() chains them,
+so a partial tag leaves the geometry inconsistent at that stamp. And everything
+from run22survey on carries real numbers, so those pushes are NOT no-ops: DEV's
+AGML reads these tables now.

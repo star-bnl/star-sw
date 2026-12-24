@@ -86,7 +86,7 @@
 
 /* Event Descriptor Data Structures */
 
-typedef struct {
+typedef struct EvtDescData2007 {
   unsigned short TCUdataBytes;
   char           TCUEvtDesc;
   unsigned char  TrgDataFmtVer;
@@ -113,7 +113,7 @@ typedef struct {
 
 /* L0 DSM data structures */
 
-typedef struct {
+typedef struct L0_DSM_Data2007 {
   unsigned short     CPA[16];                 /* Contents of 2 CTB DSM Input Buffers (IB's) - coarse pixel array */
   unsigned short     MTD[8];                  /* TAC values for MTD's MRPCs and overlapping CTB trays */
   unsigned short     VPD[8];                  /* ADC & TAC values for VPD detectors*/
@@ -129,7 +129,7 @@ typedef struct {
 
 /* Summary data */
 
-typedef struct {
+typedef struct TrgSumData2007 {
   unsigned short TrgSumBytes;
   unsigned short TrgSumHeader;
   unsigned int   L1Sum[2];          /* L1 Summary */
@@ -147,14 +147,14 @@ typedef struct {
 
 /* Data structure passed between L1ANA and L2 */
 
-typedef struct {
+typedef struct L1dataType2007 {
   EvtDescData2007    EvtDesc;           /* L1 Event Descriptor Data */
   TrgSumData2007     TrgSum;            /* Summary data */
 } L1dataType2007;     /* 648 bytes */
 
 /* Raw Trigger Detector data structures */
 
-typedef struct {
+typedef struct RawTrgDet2007 {
   unsigned short RawDetBytes;
   char           RawDetHeader[2];
   unsigned short CTBdataBytes;
@@ -200,7 +200,7 @@ typedef struct {
 
 /*  Data block for DSMs and L1 to pass to L2 via myriMemcpy2 */
 
-typedef struct {
+typedef struct dsmMemcpy2Buf2007 {
   int src_nodeId;                       /* Source nodeId */
   int cur_token;
   int Npre,Npost;

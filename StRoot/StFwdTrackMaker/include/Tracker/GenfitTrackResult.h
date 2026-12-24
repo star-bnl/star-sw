@@ -7,6 +7,9 @@
 #include <map>
 #include <unordered_map>
 
+// mTrackType is compared against StFwdTrack's track-type enum in setDCA below.
+#include "StEvent/StFwdTrack.h"
+
 // Utility class for evaluating ID and QA truth
 struct MCTruthUtils {
 
@@ -246,9 +249,21 @@ public:
         if ( mTrack ){
             try {
                 auto dcaState = mTrack->getFittedState( 0 );
-                // this->mTrackRep->extrapolateToPoint( dcaState, mPV );
+                // The extrapolation has to match how the track was CONSTRAINED.
+                // A vertex-constrained fit is pinned to a literal 3D point, so
+                // its DCA is the 3D distance to that point and extrapolateToPoint
+                // is the right operation. A track with no vertex in the fit is
+                // constrained only transversely, and for it the beam LINE is
+                // right. This used extrapolateToLine for everything, so a
+                // vertex-constrained track reported a transverse-only distance to
+                // its own vertex -- the z part of the offset silently dropped.
                 TVector3 beamDirection = TVector3(0,0,1);
-                mTrack->getCardinalRep()->extrapolateToLine( dcaState, mPV, beamDirection );
+                if ( mTrackType == StFwdTrack::kPrimaryVertexConstrained ||
+                     mTrackType == StFwdTrack::kForwardVertexConstrained ) {
+                    mTrack->getCardinalRep()->extrapolateToPoint( dcaState, mPV );
+                } else {
+                    mTrack->getCardinalRep()->extrapolateToLine( dcaState, mPV, beamDirection );
+                }
                 this->mDCA = dcaState.getPos();
             } catch ( genfit::Exception &e ) {
                 LOG_ERROR << "CANNOT GET DCA : GenfitException: " << e.what() << endm;
